@@ -1,0 +1,13 @@
+schema_version: "1.0"
+dataset_id: face-dataset
+dataset_version: "v1"
+sources: []
+# Add a source entry for every imported folder. Example:
+# - path_prefix: real
+#   label: real
+#   source_id: source-real-v1
+#   source_group: "{relative_path}"
+#   group_basis: dataset-provided-identity
+#   group_quality: verified
+#   generation_source: ""
+#   license_id: dataset-license-id

@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"imageintegrity/manifest/v1","type":"object","required":["manifest_version","dataset_id","dataset_version","image_id","relative_path","label","source_id","source_group","group_basis","group_quality","generation_source","sha256","pixel_sha256","phash","width","height","format","file_size_bytes","license_id"]}

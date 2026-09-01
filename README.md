@@ -62,3 +62,16 @@ This scaffold is honest about what is and is not complete today:
 - Freeze claims to measured results only.
 - Use sprint checkpoints to run tests, record screenshots, and tag milestones.
 
+## Sprint 3 Dataset Pipeline
+
+Dataset bytes stay outside Git. Configure source folders in `training/configs/dataset-v1.yaml`, then run:
+
+```powershell
+python -m pip install -r training\requirements.txt
+python -m training.prepare_dataset --input "data/raw/face-dataset" --config training/configs/dataset-v1.yaml
+python -m training.create_splits --manifest data/manifests/dataset.csv --near-duplicates data/manifests/near-duplicates.csv --output-dir data/manifests --seed 20260901 --near-policy group
+python -m training.verify_splits --manifest data/manifests/dataset.csv --manifest-dir data/manifests
+python -m pytest training\tests -q
+```
+
+`dataset.csv` is immutable source evidence and never contains split assignments. The split command creates immutable `split-assignments.csv`, `train.csv`, `validation.csv`, and `test.csv`. It blocks unresolved near-duplicate candidates by default; `--near-policy group` conservatively keeps each candidate group together.

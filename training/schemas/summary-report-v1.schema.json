@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"imageintegrity/summary-report/v1","type":"object","required":["report_version","dataset_id","dataset_version","accepted_images","rejected_images","manifest_sha256","script_version"]}

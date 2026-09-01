@@ -1,0 +1,4 @@
+Pillow==11.3.0
+ImageHash==4.3.2
+PyYAML==6.0.2
+pytest==8.4.2

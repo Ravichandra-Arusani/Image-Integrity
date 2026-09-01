@@ -27,3 +27,5 @@ models/*.pth
 training/data/
 training/outputs/
 uploads/
+data/raw/
+data/processed/

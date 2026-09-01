@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"imageintegrity/split-assignments/v1","type":"object","required":["image_id","split","effective_group_id","seed","manifest_sha256"]}
