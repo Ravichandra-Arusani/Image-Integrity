@@ -1,0 +1,64 @@
+# ImageIntegrity
+
+ImageIntegrity is a local-first deepfake analysis project for still photographs containing human faces. This repository is scaffolded to match the 75-day build plan with a working backend/frontend foundation, secure upload validation, SQLite history, and the model integration points needed for later sprints.
+
+## Scope
+
+- Human-face photos only
+- Supported inputs: JPG, JPEG, PNG
+- Local inference target: CPU, offline-capable
+- Version 1 analyzes one primary face per image
+
+## Current Implementation
+
+- FastAPI backend with `health`, `version`, `analyze`, `history`, `feedback`, and `model-info` endpoints
+- Upload validation for size, extension, MIME hint, magic bytes, and decoded image safety
+- Face-detection pipeline scaffold using OpenCV Haar cascades
+- FFT/DCT frequency evidence generation
+- SQLite persistence for analysis history and feedback
+- React + Vite + TypeScript frontend scaffold with upload, results, history, and about pages
+- Starter automated tests for backend and frontend
+
+## Repository Layout
+
+- `backend/` FastAPI application, validation, analysis pipeline, SQLite access, tests
+- `frontend/` React application
+- `training/` model-training entry points and experiment notes
+- `models/` exported model artifacts and metadata
+- `docs/` architecture, backlog, and implementation notes
+- `scripts/` local startup helpers
+- `tests/` cross-cutting test notes and future end-to-end suites
+
+## Backend Setup
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r backend\requirements-dev.txt
+uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+## Frontend Setup
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend expects the backend at `http://127.0.0.1:8000`.
+
+## Notes About Model Integration
+
+This scaffold is honest about what is and is not complete today:
+
+- If `models/imageintegrity_v1.onnx` is present and `onnxruntime` can load it, the backend will use it for prediction.
+- If no trained model is present yet, the application still runs the validation, face-crop, and frequency-evidence pipeline, but returns an `Uncertain` verdict with a clear notice instead of inventing confidence.
+- Grad-CAM is scaffolded in the API contract and UI, but requires the final trained spatial model integration to generate real overlays.
+
+## Team Workflow
+
+- Keep datasets, secrets, temporary uploads, and exported model artifacts out of Git.
+- Freeze claims to measured results only.
+- Use sprint checkpoints to run tests, record screenshots, and tag milestones.
+
