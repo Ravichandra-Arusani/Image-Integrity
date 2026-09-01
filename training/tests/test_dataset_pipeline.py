@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import json
 from pathlib import Path
+import uuid
 
 import pytest
 import yaml
 from PIL import Image
 
+from training import dataset_pipeline
 from training.dataset_pipeline import DatasetError, create_splits, prepare_dataset, read_csv, verify_splits
 
 
@@ -72,3 +76,56 @@ def test_grouped_splits_are_complete_and_isolated(tmp_path: Path) -> None:
     assignments = read_csv(output / "split-assignments.csv")
     assert {row["seed"] for row in assignments} == {"20260901"}
     assert len(assignments) == 6
+
+
+def test_hashes_manifest_order_and_summary_are_deterministic(tmp_path: Path) -> None:
+    root, output = prepared(tmp_path)
+    rows = read_csv(output / "dataset.csv")
+    image_path = root / "real" / "0.png"
+    with Image.open(image_path) as image:
+        normalized = image.convert("RGB")
+        assert dataset_pipeline.sha256_file(image_path) == dataset_pipeline.sha256_file(image_path)
+        assert dataset_pipeline._pixel_hash(normalized) == dataset_pipeline._pixel_hash(normalized)
+        assert str(dataset_pipeline.imagehash.phash(normalized)) == str(dataset_pipeline.imagehash.phash(normalized))
+    assert [row["relative_path"] for row in rows] == sorted(row["relative_path"] for row in rows)
+    summary = json.loads((tmp_path / "reports" / "dataset-summary.json").read_text(encoding="utf-8"))
+    assert summary["accepted_images"] + summary["rejected_images"] + summary["exact_duplicate_count"] == 8
+    assert summary["manifest_sha256"] == hashlib.sha256((output / "dataset.csv").read_bytes()).hexdigest()
+
+
+def test_immutable_outputs_and_invalid_config_are_rejected(tmp_path: Path) -> None:
+    root, output = prepared(tmp_path)
+    config = tmp_path / "config.yaml"
+    with pytest.raises(DatasetError, match="Refusing to overwrite"):
+        prepare_dataset(root, config, output)
+    invalid = tmp_path / "invalid.yaml"; invalid.write_text("schema_version: 'wrong'\n", encoding="utf-8")
+    with pytest.raises(DatasetError, match="source-config-v1"):
+        dataset_pipeline.load_config(invalid)
+
+
+def test_source_groups_stay_together_and_empty_or_single_class_fail(tmp_path: Path) -> None:
+    root, output = prepared(tmp_path)
+    rows = read_csv(output / "dataset.csv")
+    real_rows = [row for row in rows if row["label"] == "real"]
+    extra_real = real_rows[0].copy(); extra_real["image_id"] = str(uuid.uuid4()); extra_real["relative_path"] = "real/extra.png"; extra_real["source_group"] = "extra-real"
+    rows.append(extra_real)
+    for row in real_rows[:2]: row["source_group"] = "shared-real"
+    custom = tmp_path / "custom.csv"; dataset_pipeline.write_csv(custom, dataset_pipeline.MANIFEST_FIELDS, rows)
+    near = tmp_path / "near.csv"; near.write_text("image_id_a,image_id_b,phash_distance,review_status\n", encoding="utf-8")
+    split_dir = tmp_path / "splits"; create_splits(custom, near, split_dir, 20260901, "group")
+    assignments = {row["image_id"]: row for row in read_csv(split_dir / "split-assignments.csv")}
+    shared = [assignments[row["image_id"]]["split"] for row in real_rows[:2]]
+    assert len(set(shared)) == 1
+    empty = tmp_path / "empty.csv"; dataset_pipeline.write_csv(empty, dataset_pipeline.MANIFEST_FIELDS, [])
+    with pytest.raises(DatasetError): create_splits(empty, near, tmp_path / "empty-splits", 20260901, "group")
+    single = tmp_path / "single.csv"; dataset_pipeline.write_csv(single, dataset_pipeline.MANIFEST_FIELDS, [row for row in rows if row["label"] == "real"])
+    with pytest.raises(DatasetError): create_splits(single, near, tmp_path / "single-splits", 20260901, "group")
+
+
+def test_extreme_dimensions_are_rejected(tmp_path: Path) -> None:
+    root = tmp_path / "raw"; make_image(root / "real" / "small.png", (1, 2, 3))
+    Image.new("RGB", (8193, 1), color=(1, 2, 3)).save(root / "real" / "wide.png", format="PNG")
+    for index in range(3): make_image(root / "fake" / f"{index}.png", (index + 10, 2, 3))
+    config = tmp_path / "config.yaml"; write_config(config)
+    output = tmp_path / "manifests"; prepare_dataset(root, config, output)
+    assert any("safety limits" in row["reason"] for row in read_csv(output / "errors.csv"))

@@ -102,10 +102,10 @@ def prepare_dataset(dataset_root: Path, config_path: Path, output_dir: Path) -> 
     for path in sorted(root.rglob("*"), key=lambda item: item.as_posix().lower()):
         if path.is_dir():
             continue
-        relative = _safe_relative(root, path)
         if path.is_symlink():
-            errors.append({"relative_path": relative, "reason": "symlink files are not allowed"})
+            errors.append({"relative_path": path.relative_to(root).as_posix(), "reason": "symlink files are not allowed"})
             continue
+        relative = _safe_relative(root, path)
         source = _source_for(relative, config["sources"])
         if source is None:
             errors.append({"relative_path": relative, "reason": "no source configuration matched"})
