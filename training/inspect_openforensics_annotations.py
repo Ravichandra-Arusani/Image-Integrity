@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from training.annotations.openforensics import OpenForensicsCocoInspector
+from training.annotations.openforensics import OpenForensicsCocoInspector, markdown_report
 
 parser = argparse.ArgumentParser(description="Inspect OpenForensics COCO annotations without assigning labels.")
 parser.add_argument("--annotations", type=Path, required=True)
@@ -15,7 +15,5 @@ report = OpenForensicsCocoInspector().inspect(args.annotations)
 if args.report_json:
     args.report_json.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 if args.report_markdown:
-    lines = ["# OpenForensics Annotation Inspection", "", f"- Images: {report['images']}", f"- Annotations: {report['annotations']}", f"- Label mapping: {report['label_mapping']}", "", "## Categories", ""]
-    lines.extend(f"- `{item['id']}`: {item['name']} ({item['annotation_count']} annotations)" for item in report["categories"])
-    args.report_markdown.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    args.report_markdown.write_text(markdown_report(report), encoding="utf-8")
 print(json.dumps(report, indent=2, sort_keys=True))

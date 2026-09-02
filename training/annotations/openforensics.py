@@ -17,22 +17,35 @@ class OpenForensicsCocoInspector(AnnotationInspector):
         for key in ("images", "annotations", "categories"):
             if not isinstance(payload.get(key), list):
                 raise ValueError(f"COCO JSON requires a list named {key}.")
+        image_ids = [item.get("id") for item in payload["images"] if item.get("id") is not None]
+        annotation_ids = [item.get("id") for item in payload["annotations"] if item.get("id") is not None]
+        duplicate_image_ids = sorted({item_id for item_id, count in Counter(image_ids).items() if count > 1}, key=str)
+        duplicate_annotation_ids = sorted({item_id for item_id, count in Counter(annotation_ids).items() if count > 1}, key=str)
         images = {item.get("id"): item for item in payload["images"] if item.get("id") is not None}
         categories = {item.get("id"): item.get("name") for item in payload["categories"] if item.get("id") is not None}
         per_image = Counter()
         per_category = Counter()
         invalid_bbox = 0
-        missing_image_references = 0
-        missing_category_references = 0
+        missing_image_references: list[dict] = []
+        unknown_category_references: list[dict] = []
+        invalid_bboxes: list[dict] = []
         for annotation in payload["annotations"]:
             image_id, category_id, bbox = annotation.get("image_id"), annotation.get("category_id"), annotation.get("bbox")
             per_image[image_id] += 1
             per_category[str(category_id)] += 1
             if image_id not in images:
-                missing_image_references += 1
+                missing_image_references.append({"annotation_id": annotation.get("id"), "image_id": image_id})
             if category_id not in categories:
-                missing_category_references += 1
+                unknown_category_references.append({"annotation_id": annotation.get("id"), "category_id": category_id})
             if not isinstance(bbox, list) or len(bbox) != 4 or any(not isinstance(value, (int, float)) for value in bbox) or bbox[2] <= 0 or bbox[3] <= 0:
-                invalid_bbox += 1
+                invalid_bboxes.append({"annotation_id": annotation.get("id"), "bbox": bbox})
         annotation_counts = {"zero": sum(1 for image_id in images if per_image[image_id] == 0), "one": sum(1 for image_id in images if per_image[image_id] == 1), "multiple": sum(1 for image_id in images if per_image[image_id] > 1)}
-        return {"report_version": "1.0", "adapter": "openforensics-coco", "annotation_path": path.name, "images": len(images), "annotations": len(payload["annotations"]), "categories": [{"id": key, "name": value, "annotation_count": per_category[str(key)]} for key, value in sorted(categories.items(), key=lambda item: str(item[0]))], "images_by_annotation_count": annotation_counts, "invalid_bbox_count": invalid_bbox, "missing_image_reference_count": missing_image_references, "missing_category_reference_count": missing_category_references, "label_mapping": "not inferred"}
+        integrity_status = "fail" if any((duplicate_image_ids, duplicate_annotation_ids, missing_image_references, unknown_category_references, invalid_bboxes)) else "pass"
+        return {"report_version": "1.0", "adapter": "openforensics-coco", "annotation_path": path.name, "images": len(images), "annotations": len(payload["annotations"]), "categories": [{"id": key, "name": value, "annotation_count": per_category[str(key)]} for key, value in sorted(categories.items(), key=lambda item: str(item[0]))], "images_by_annotation_count": annotation_counts, "duplicate_image_ids": duplicate_image_ids, "duplicate_annotation_ids": duplicate_annotation_ids, "invalid_bbox_count": len(invalid_bboxes), "invalid_bboxes": invalid_bboxes, "missing_image_reference_count": len(missing_image_references), "missing_image_references": missing_image_references, "unknown_category_references": unknown_category_references, "integrity_status": integrity_status, "label_mapping": "not inferred"}
+
+
+def markdown_report(report: dict) -> str:
+    lines = ["# OpenForensics Annotation Inspection", "", f"- Images: {report['images']}", f"- Annotations: {report['annotations']}", f"- Integrity status: **{report['integrity_status']}**", f"- Label mapping: {report['label_mapping']}", "", "## Categories", ""]
+    lines.extend(f"- `{item['id']}`: {item['name']} ({item['annotation_count']} annotations)" for item in report["categories"])
+    lines.extend(["", "## Integrity Findings", "", f"- Duplicate image IDs: {report['duplicate_image_ids']}", f"- Duplicate annotation IDs: {report['duplicate_annotation_ids']}", f"- Missing image references: {report['missing_image_references']}", f"- Unknown category references: {report['unknown_category_references']}", f"- Invalid bounding boxes: {report['invalid_bboxes']}"])
+    return "\n".join(lines) + "\n"
