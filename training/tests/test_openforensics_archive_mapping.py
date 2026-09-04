@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 import training.openforensics_archive_mapping as mapping
-from training.openforensics_archive_mapping import ArchiveMappingError, ArchiveSpec, ControlledRangeSession, RangeBudget, map_selected_rows, safe_member_index
+from training.openforensics_archive_mapping import ArchiveMappingError, ArchiveSpec, ControlledRangeSession, RangeBudget, RedirectBlocked, immutable_write, map_selected_rows, safe_member_index, validate_map_rows
 from remotezip import RemoteZip
 
 
@@ -16,10 +16,13 @@ class RangeHandler(BaseHTTPRequestHandler):
     payload = b""
     ignore_range = False
     ranges: list[str] = []
+    redirect_to = ""
 
     def do_GET(self) -> None:
         requested = self.headers.get("Range", "")
         self.ranges.append(requested)
+        if self.redirect_to:
+            self.send_response(302); self.send_header("Location", self.redirect_to); self.end_headers(); return
         if self.ignore_range or not requested:
             self.send_response(200); self.send_header("Content-Length", str(len(self.payload))); self.end_headers(); self.wfile.write(self.payload); return
         if requested.startswith("bytes=-"):
@@ -36,6 +39,7 @@ class RangeHandler(BaseHTTPRequestHandler):
 def range_server() -> str:
     RangeHandler.payload = b"x" * 1024; RangeHandler.ignore_range = False
     RangeHandler.ranges = []
+    RangeHandler.redirect_to = ""
     server = ThreadingHTTPServer(("127.0.0.1", 0), RangeHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
     try:
@@ -53,6 +57,18 @@ def test_bounded_range_response_and_ignored_range_abort(range_server: str, monke
     RangeHandler.ignore_range = True
     with pytest.raises(ArchiveMappingError, match="206"):
         ControlledRangeSession(RangeBudget(response_max_bytes=64)).get(range_server, headers={"Range": "bytes=0-63"})
+
+
+def test_redirect_budget_and_unexpected_host_are_rejected(range_server: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ArchiveMappingError):
+        mapping._validate_url("https://127.0.0.1/archive.zip")
+    monkeypatch.setattr(mapping, "_validate_url", lambda _: None)  # Local transport fixture only.
+    RangeHandler.redirect_to = "https://unapproved.example/archive.zip"
+    with pytest.raises(RedirectBlocked, match="unapproved.example"):
+        ControlledRangeSession(RangeBudget(response_max_bytes=64)).get(range_server, headers={"Range": "bytes=0-63"})
+    RangeHandler.redirect_to = ""
+    with pytest.raises(ArchiveMappingError, match="exceeds"):
+        RangeBudget(response_max_bytes=63).charge(64)
 
 
 def test_safe_member_index_rejects_traversal_and_duplicate_normalized_names() -> None:
@@ -99,3 +115,12 @@ def test_exact_mapping_is_deterministic_and_rejects_cross_archive_duplicates() -
     assert rows == map_selected_rows(list(reversed(selected)), specs, {specs[0].name: {info.filename: info}, specs[1].name: {}})
     with pytest.raises(ArchiveMappingError, match="multiple archives"):
         map_selected_rows(selected, specs, {specs[0].name: {info.filename: info}, specs[1].name: {info.filename: info}})
+    validate_map_rows(rows)
+
+
+def test_immutable_outputs_reject_non_identical_replacement(tmp_path) -> None:
+    path = tmp_path / "map.csv"
+    immutable_write({path: b"first\n"})
+    immutable_write({path: b"first\n"})
+    with pytest.raises(ArchiveMappingError, match="immutable"):
+        immutable_write({path: b"second\n"})
