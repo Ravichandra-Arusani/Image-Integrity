@@ -6,13 +6,35 @@ from pathlib import Path
 
 from training.annotations.base import AnnotationInspector
 
+MEBIBYTE = 1024 * 1024
+GIBIBYTE = 1024 * MEBIBYTE
+DEFAULT_MAX_ANNOTATION_BYTES = 640 * MEBIBYTE
+MAX_ALLOWED_ANNOTATION_BYTES = GIBIBYTE
+
 
 class OpenForensicsCocoInspector(AnnotationInspector):
     """Inspect COCO structure without assigning authenticity labels."""
 
+    def __init__(self, max_annotation_bytes: int = DEFAULT_MAX_ANNOTATION_BYTES) -> None:
+        if isinstance(max_annotation_bytes, bool) or not isinstance(max_annotation_bytes, int):
+            raise ValueError("Maximum annotation size must be a positive integer number of bytes.")
+        if max_annotation_bytes <= 0:
+            raise ValueError("Maximum annotation size must be greater than zero bytes.")
+        if max_annotation_bytes > MAX_ALLOWED_ANNOTATION_BYTES:
+            raise ValueError("Maximum annotation size cannot exceed 1 GiB.")
+        self.max_annotation_bytes = max_annotation_bytes
+
     def inspect(self, path: Path) -> dict:
-        if not path.is_file() or path.stat().st_size > 256 * 1024 * 1024:
-            raise ValueError("Annotation JSON must be an existing file smaller than 256 MB.")
+        if not path.is_file():
+            raise ValueError("Annotation JSON must be an existing file.")
+        annotation_file_bytes = path.stat().st_size
+        if annotation_file_bytes == 0:
+            raise ValueError("Annotation JSON must not be empty.")
+        if annotation_file_bytes > self.max_annotation_bytes:
+            raise ValueError(
+                "Annotation JSON exceeds the configured maximum size "
+                f"({annotation_file_bytes} bytes > {self.max_annotation_bytes} bytes)."
+            )
         payload = json.loads(path.read_text(encoding="utf-8"))
         for key in ("images", "annotations", "categories"):
             if not isinstance(payload.get(key), list):
@@ -41,11 +63,11 @@ class OpenForensicsCocoInspector(AnnotationInspector):
                 invalid_bboxes.append({"annotation_id": annotation.get("id"), "bbox": bbox})
         annotation_counts = {"zero": sum(1 for image_id in images if per_image[image_id] == 0), "one": sum(1 for image_id in images if per_image[image_id] == 1), "multiple": sum(1 for image_id in images if per_image[image_id] > 1)}
         integrity_status = "fail" if any((duplicate_image_ids, duplicate_annotation_ids, missing_image_references, unknown_category_references, invalid_bboxes)) else "pass"
-        return {"report_version": "1.0", "adapter": "openforensics-coco", "annotation_path": path.name, "images": len(images), "annotations": len(payload["annotations"]), "categories": [{"id": key, "name": value, "annotation_count": per_category[str(key)]} for key, value in sorted(categories.items(), key=lambda item: str(item[0]))], "images_by_annotation_count": annotation_counts, "duplicate_image_ids": duplicate_image_ids, "duplicate_annotation_ids": duplicate_annotation_ids, "invalid_bbox_count": len(invalid_bboxes), "invalid_bboxes": invalid_bboxes, "missing_image_reference_count": len(missing_image_references), "missing_image_references": missing_image_references, "unknown_category_references": unknown_category_references, "integrity_status": integrity_status, "label_mapping": "not inferred"}
+        return {"report_version": "1.0", "adapter": "openforensics-coco", "annotation_path": path.name, "annotation_file_bytes": annotation_file_bytes, "max_annotation_bytes": self.max_annotation_bytes, "images": len(images), "annotations": len(payload["annotations"]), "categories": [{"id": key, "name": value, "annotation_count": per_category[str(key)]} for key, value in sorted(categories.items(), key=lambda item: str(item[0]))], "images_by_annotation_count": annotation_counts, "duplicate_image_ids": duplicate_image_ids, "duplicate_annotation_ids": duplicate_annotation_ids, "invalid_bbox_count": len(invalid_bboxes), "invalid_bboxes": invalid_bboxes, "missing_image_reference_count": len(missing_image_references), "missing_image_references": missing_image_references, "unknown_category_references": unknown_category_references, "integrity_status": integrity_status, "label_mapping": "not inferred"}
 
 
 def markdown_report(report: dict) -> str:
-    lines = ["# OpenForensics Annotation Inspection", "", f"- Images: {report['images']}", f"- Annotations: {report['annotations']}", f"- Integrity status: **{report['integrity_status']}**", f"- Label mapping: {report['label_mapping']}", "", "## Categories", ""]
+    lines = ["# OpenForensics Annotation Inspection", "", f"- Annotation file: {report['annotation_path']}", f"- Annotation file size: {report['annotation_file_bytes']} bytes", f"- Configured maximum size: {report['max_annotation_bytes']} bytes", f"- Images: {report['images']}", f"- Annotations: {report['annotations']}", f"- Integrity status: **{report['integrity_status']}**", f"- Label mapping: {report['label_mapping']}", "", "## Categories", ""]
     lines.extend(f"- `{item['id']}`: {item['name']} ({item['annotation_count']} annotations)" for item in report["categories"])
     lines.extend(["", "## Integrity Findings", "", f"- Duplicate image IDs: {report['duplicate_image_ids']}", f"- Duplicate annotation IDs: {report['duplicate_annotation_ids']}", f"- Missing image references: {report['missing_image_references']}", f"- Unknown category references: {report['unknown_category_references']}", f"- Invalid bounding boxes: {report['invalid_bboxes']}"])
     return "\n".join(lines) + "\n"

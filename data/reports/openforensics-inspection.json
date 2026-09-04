@@ -1,0 +1,35 @@
+{
+  "adapter": "openforensics-coco",
+  "annotation_file_bytes": 531466500,
+  "annotation_path": "Train_poly.json",
+  "annotations": 150866,
+  "categories": [
+    {
+      "annotation_count": 85006,
+      "id": 0,
+      "name": "Real"
+    },
+    {
+      "annotation_count": 65860,
+      "id": 1,
+      "name": "Fake"
+    }
+  ],
+  "duplicate_annotation_ids": [],
+  "duplicate_image_ids": [],
+  "images": 44097,
+  "images_by_annotation_count": {
+    "multiple": 38622,
+    "one": 5475,
+    "zero": 0
+  },
+  "integrity_status": "pass",
+  "invalid_bbox_count": 0,
+  "invalid_bboxes": [],
+  "label_mapping": "not inferred",
+  "max_annotation_bytes": 671088640,
+  "missing_image_reference_count": 0,
+  "missing_image_references": [],
+  "report_version": "1.0",
+  "unknown_category_references": []
+}

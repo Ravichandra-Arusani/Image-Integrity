@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from training.annotations.openforensics import OpenForensicsCocoInspector, markdown_report
+from training.annotations.openforensics import (
+    DEFAULT_MAX_ANNOTATION_BYTES,
+    MAX_ALLOWED_ANNOTATION_BYTES,
+    OpenForensicsCocoInspector,
+    markdown_report,
+)
 
 
 def test_inspector_reports_categories_and_integrity_without_labels(tmp_path: Path) -> None:
@@ -27,7 +32,28 @@ def test_inspector_reports_categories_and_integrity_without_labels(tmp_path: Pat
 
 def test_clean_annotation_integrity_passes(tmp_path: Path) -> None:
     path = tmp_path / "clean.json"; path.write_text(json.dumps({"images": [{"id": 1}], "categories": [{"id": 1, "name": "category"}], "annotations": [{"id": 1, "image_id": 1, "category_id": 1, "bbox": [0, 0, 1, 1]}]}), encoding="utf-8")
-    assert OpenForensicsCocoInspector().inspect(path)["integrity_status"] == "pass"
+    report = OpenForensicsCocoInspector().inspect(path)
+    assert report["integrity_status"] == "pass"
+    assert report["annotation_file_bytes"] == path.stat().st_size
+    assert report["max_annotation_bytes"] == DEFAULT_MAX_ANNOTATION_BYTES
+
+
+def test_inspector_rejects_empty_annotation_file(tmp_path: Path) -> None:
+    path = tmp_path / "empty.json"; path.touch()
+    with pytest.raises(ValueError, match="must not be empty"):
+        OpenForensicsCocoInspector().inspect(path)
+
+
+def test_inspector_rejects_oversized_annotation_file_before_parsing(tmp_path: Path) -> None:
+    path = tmp_path / "oversized.json"; path.write_bytes(b"not-json")
+    with pytest.raises(ValueError, match="exceeds the configured maximum size"):
+        OpenForensicsCocoInspector(max_annotation_bytes=4).inspect(path)
+
+
+@pytest.mark.parametrize("max_annotation_bytes", [0, -1, MAX_ALLOWED_ANNOTATION_BYTES + 1])
+def test_inspector_rejects_invalid_annotation_size_limits(max_annotation_bytes: int) -> None:
+    with pytest.raises(ValueError, match="Maximum annotation size"):
+        OpenForensicsCocoInspector(max_annotation_bytes=max_annotation_bytes)
 
 
 def test_inspector_rejects_invalid_coco_shape(tmp_path: Path) -> None:
