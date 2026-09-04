@@ -1,0 +1,80 @@
+{
+  "achieved_fake_complexity_distribution": {
+    "1": 213,
+    "2": 87,
+    "3": 30,
+    "4+": 70
+  },
+  "annotation_file": "Train_poly.json",
+  "bucket_redistributions": [],
+  "dataset_id": "openforensics",
+  "dataset_version": "1.0.0",
+  "determinism_status": "pass",
+  "duplicate_parent_image_count": 0,
+  "eligible_label_pure_parent_counts": {
+    "fake": 11041,
+    "real": 441
+  },
+  "input_annotation_checksum": {
+    "md5": "37a081e324f35b4605d70e7b781e8dd9",
+    "sha256": "c09e3dfa8b024f4a82c6b0f39fe9c3995436d297c1d3512b2457656adde6d7e0"
+  },
+  "invalid_parent_count": 0,
+  "limitations": [
+    "Every selected parent contributes exactly one face record, even when it has multiple face annotations.",
+    "Parents containing both real and fake annotations, unknown categories, or invalid annotations are excluded.",
+    "No image files were downloaded, decoded, hashed, cropped, or used for model training.",
+    "generation_source is blank because the official annotation categories do not identify a specific generator or manipulation technique."
+  ],
+  "mixed_label_parent_count": 32615,
+  "one_selected_record_per_parent": true,
+  "original_single_annotation_gate": {
+    "fake_eligible": 5262,
+    "real_eligible": 213,
+    "required_per_label": 400,
+    "status": "failed"
+  },
+  "quotas_satisfied": true,
+  "report_version": "1.0",
+  "requested_complexity_distribution": {
+    "1": 213,
+    "2": 87,
+    "3": 30,
+    "4+": 70
+  },
+  "requested_count_per_label": 400,
+  "seed": 20260901,
+  "selected_counts": {
+    "fake": 400,
+    "real": 400
+  },
+  "selected_multi_annotation_parent_counts": {
+    "fake": 187,
+    "real": 187
+  },
+  "selected_parent_complexity_by_label": {
+    "fake": {
+      "1": 213,
+      "2": 87,
+      "3": 30,
+      "4+": 70
+    },
+    "real": {
+      "1": 213,
+      "2": 87,
+      "3": 30,
+      "4+": 70
+    }
+  },
+  "selected_single_annotation_parent_counts": {
+    "fake": 213,
+    "real": 213
+  },
+  "selection_algorithm_version": "openforensics-label-pure-parent-complexity-v2",
+  "selection_csv_sha256": "5ab2be766c22bb73e1ac0036cfca454ffdec3e47202756bfdc23fb35ef77ee2a",
+  "selection_schema_version": "1.0",
+  "unique_parent_image_count": 800,
+  "unknown_category_parent_count": 0,
+  "zero_mixed_label_parents_selected": true,
+  "zero_shared_parent_ids_across_labels": true
+}

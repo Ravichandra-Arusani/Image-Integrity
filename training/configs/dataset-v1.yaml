@@ -19,4 +19,12 @@ label_mapping:
 pilot:
   seed: 20260901
   target_per_label: 400
-  single_annotation_parent_only: true
+  single_annotation_parent_only: false
+  prefer_single_annotation_parents: true
+  exclude_mixed_label_parents: true
+  selection_policy: label-pure-parent-complexity-matched-v2
+  original_single_annotation_gate:
+    real_eligible: 213
+    fake_eligible: 5262
+    required_per_label: 400
+    status: infeasible

@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "imageintegrity/openforensics-pilot-selection/v1",
+  "description": "One deterministic face annotation selected from each label-pure OpenForensics parent image.",
   "type": "object",
   "additionalProperties": false,
   "required": ["selection_schema_version", "dataset_id", "dataset_version", "face_record_id", "parent_image_id", "file_name", "annotation_id", "category_id", "category_name", "label", "bbox_x", "bbox_y", "bbox_width", "bbox_height", "source_group", "group_id", "group_basis", "generation_source", "selection_seed", "selection_rank"],

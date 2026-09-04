@@ -18,7 +18,7 @@ def write_config(path: Path, *, seed: int = 20260901, target: int = 2) -> None:
         "license_id": "CC-BY-NC-SA-4.0", "access_date": "2026-09-04",
         "annotation": {"file_name": "Train_poly.json", "partition": "Train", "md5": "fixture", "sha256": ""},
         "label_mapping": {"0": "real", "1": "fake"},
-        "pilot": {"seed": seed, "target_per_label": target, "single_annotation_parent_only": True},
+        "pilot": {"seed": seed, "target_per_label": target, "single_annotation_parent_only": False, "prefer_single_annotation_parents": True, "exclude_mixed_label_parents": True},
     }, sort_keys=False), encoding="utf-8")
 
 
@@ -66,14 +66,15 @@ def test_official_mapping_balanced_rows_and_schema(tmp_path: Path) -> None:
     assert all(row["generation_source"] == "" for row in rows)
 
 
-def test_unknown_category_is_rejected(tmp_path: Path) -> None:
+def test_unknown_category_parent_is_excluded(tmp_path: Path) -> None:
     paths = prepared(tmp_path)
     payload = json.loads(paths[0].read_text(encoding="utf-8")); payload["annotations"][0]["category_id"] = 9
     paths[0].write_text(json.dumps(payload), encoding="utf-8")
     config = yaml.safe_load(paths[1].read_text(encoding="utf-8")); config["annotation"]["sha256"] = hashlib.sha256(paths[0].read_bytes()).hexdigest()
     paths[1].write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-    with pytest.raises(SelectionError, match="Unknown category"):
-        run_prepared(paths)
+    report = run_prepared(paths)
+    assert report["unknown_category_parent_count"] == 1
+    assert "0" not in {row["parent_image_id"] for row in read_csv(paths[2])}
 
 
 def test_selection_is_deterministic_for_shuffled_input_and_same_rerun(tmp_path: Path) -> None:
@@ -102,22 +103,74 @@ def test_insufficient_label_quota_reports_actual_eligible_counts(tmp_path: Path,
     paths = prepared(tmp_path, real=real, fake=fake)
     with pytest.raises(SelectionError, match=message):
         run_prepared(paths)
+    assert not paths[2].exists()
 
 
-def test_multiface_parents_are_excluded_and_invalid_bboxes_are_not_selected(tmp_path: Path) -> None:
+def test_label_pure_multiface_parents_are_allowed_and_invalid_parents_are_excluded(tmp_path: Path) -> None:
     paths = prepared(tmp_path)
     payload = json.loads(paths[0].read_text(encoding="utf-8"))
     payload["annotations"].append({"id": 999, "image_id": 0, "category_id": 0, "bbox": [1, 2, 3, 4]})
     payload["annotations"][1]["bbox"] = [1, 2, 0, 4]
     paths[0].write_text(json.dumps(payload), encoding="utf-8")
-    config = yaml.safe_load(paths[1].read_text(encoding="utf-8")); config["annotation"]["sha256"] = hashlib.sha256(paths[0].read_bytes()).hexdigest(); config["pilot"]["target_per_label"] = 1
+    config = yaml.safe_load(paths[1].read_text(encoding="utf-8")); config["annotation"]["sha256"] = hashlib.sha256(paths[0].read_bytes()).hexdigest(); config["pilot"]["target_per_label"] = 4
     paths[1].write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     report = run_prepared(paths)
     rows = read_csv(paths[2])
-    assert report["excluded_multi_annotation_parent_count"] == 1
-    assert report["excluded_invalid_or_unknown_category_count"] == 1
-    assert "0" not in {row["parent_image_id"] for row in rows}
+    assert report["eligible_label_pure_parent_counts"]["real"] == 4
+    assert report["invalid_parent_count"] == 1
+    assert "0" in {row["parent_image_id"] for row in rows}
     assert "1" not in {row["parent_image_id"] for row in rows}
+
+
+def test_mixed_label_parents_are_excluded(tmp_path: Path) -> None:
+    paths = prepared(tmp_path)
+    payload = json.loads(paths[0].read_text(encoding="utf-8"))
+    payload["annotations"].append({"id": 999, "image_id": 0, "category_id": 1, "bbox": [1, 2, 3, 4]})
+    paths[0].write_text(json.dumps(payload), encoding="utf-8")
+    config = yaml.safe_load(paths[1].read_text(encoding="utf-8")); config["annotation"]["sha256"] = hashlib.sha256(paths[0].read_bytes()).hexdigest()
+    paths[1].write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    report = run_prepared(paths)
+    assert report["mixed_label_parent_count"] == 1
+    assert "0" not in {row["parent_image_id"] for row in read_csv(paths[2])}
+
+
+def test_face_choice_and_single_face_preference_are_deterministic(tmp_path: Path) -> None:
+    paths = prepared(tmp_path)
+    payload = json.loads(paths[0].read_text(encoding="utf-8"))
+    payload["annotations"].append({"id": 999, "image_id": 0, "category_id": 0, "bbox": [9, 9, 3, 4]})
+    paths[0].write_text(json.dumps(payload), encoding="utf-8")
+    config = yaml.safe_load(paths[1].read_text(encoding="utf-8")); config["annotation"]["sha256"] = hashlib.sha256(paths[0].read_bytes()).hexdigest(); config["pilot"]["target_per_label"] = 4
+    paths[1].write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    report = run_prepared(paths)
+    assert report["selected_parent_complexity_by_label"]["real"]["1"] == 4
+    assert "0" not in {row["parent_image_id"] for row in read_csv(paths[2]) if row["label"] == "real"}
+    config["pilot"]["target_per_label"] = 5; config["annotation"]["sha256"] = hashlib.sha256(paths[0].read_bytes()).hexdigest()
+    alternate = (paths[0], paths[1], tmp_path / "alternate.csv", tmp_path / "alternate.json", tmp_path / "alternate.md")
+    paths[1].write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    run_prepared(alternate)
+    selected = next(row for row in read_csv(alternate[2]) if row["parent_image_id"] == "0")
+    expected = min((100, 999), key=lambda annotation_id: hashlib.sha256(f"20260901|openforensics-v1.0.0|face-choice|0|{annotation_id}".encode()).hexdigest())
+    assert selected["annotation_id"] == str(expected)
+
+
+def test_fake_complexity_matches_real_and_shortages_redistribute_deterministically(tmp_path: Path) -> None:
+    paths = prepared(tmp_path, real=2, fake=2)
+    payload = json.loads(paths[0].read_text(encoding="utf-8"))
+    payload["annotations"].extend([
+        {"id": 900, "image_id": 0, "category_id": 0, "bbox": [1, 2, 3, 4]},
+        {"id": 901, "image_id": 1, "category_id": 0, "bbox": [1, 2, 3, 4]},
+        {"id": 902, "image_id": 2, "category_id": 1, "bbox": [1, 2, 3, 4]},
+        {"id": 903, "image_id": 2, "category_id": 1, "bbox": [1, 2, 3, 4]},
+        {"id": 904, "image_id": 3, "category_id": 1, "bbox": [1, 2, 3, 4]},
+        {"id": 905, "image_id": 3, "category_id": 1, "bbox": [1, 2, 3, 4]},
+    ])
+    paths[0].write_text(json.dumps(payload), encoding="utf-8")
+    config = yaml.safe_load(paths[1].read_text(encoding="utf-8")); config["annotation"]["sha256"] = hashlib.sha256(paths[0].read_bytes()).hexdigest()
+    paths[1].write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    report = run_prepared(paths)
+    assert report["requested_complexity_distribution"] == {"1": 0, "2": 2, "3": 0, "4+": 0}
+    assert report["achieved_fake_complexity_distribution"] == {"1": 0, "2": 0, "3": 2, "4+": 0}
+    assert report["bucket_redistributions"] == [{"requested_bucket": "2", "selected_bucket": "3", "count": 2}]
 
 
 @pytest.mark.parametrize("file_name", ["/tmp/image.jpg", "C:\\images\\image.jpg", "Images/../image.jpg"])

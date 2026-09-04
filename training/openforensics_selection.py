@@ -12,7 +12,7 @@ import yaml
 from jsonschema import Draft202012Validator
 
 SELECTION_SCHEMA_VERSION = "1.0"
-SELECTION_ALGORITHM_VERSION = "openforensics-single-face-sha256-v1"
+SELECTION_ALGORITHM_VERSION = "openforensics-label-pure-parent-complexity-v2"
 APPROVED_LABELS = {0: "real", 1: "fake"}
 SELECTION_FIELDS = [
     "selection_schema_version", "dataset_id", "dataset_version", "face_record_id",
@@ -49,8 +49,10 @@ def load_config(path: Path) -> dict:
         raise SelectionError("Pilot selection seed must be a non-negative integer.")
     if not isinstance(pilot.get("target_per_label"), int) or pilot["target_per_label"] <= 0:
         raise SelectionError("Pilot target_per_label must be a positive integer.")
-    if pilot.get("single_annotation_parent_only") is not True:
-        raise SelectionError("Pilot selection requires single_annotation_parent_only: true.")
+    if pilot.get("single_annotation_parent_only") is not False:
+        raise SelectionError("Revised pilot selection requires single_annotation_parent_only: false.")
+    if pilot.get("prefer_single_annotation_parents") is not True or pilot.get("exclude_mixed_label_parents") is not True:
+        raise SelectionError("Revised pilot selection requires single-parent preference and mixed-label exclusion.")
     if not isinstance(annotation.get("file_name"), str) or not isinstance(annotation.get("sha256"), str):
         raise SelectionError("Configuration requires the official annotation filename and SHA-256.")
     return config
@@ -78,6 +80,21 @@ def _valid_bbox(value: object) -> bool:
 
 def _canonical_number(value: int | float) -> str:
     return str(value)
+
+
+def _complexity_bucket(annotation_count: int) -> str:
+    return str(annotation_count) if annotation_count < 4 else "4+"
+
+
+def _rank_hash(seed: int, dataset_version: str, parent_image_id: object, annotation_id: object, purpose: str = "selection") -> str:
+    prefix = f"{seed}|openforensics-v{dataset_version}|"
+    if purpose == "face-choice":
+        prefix += "face-choice|"
+    return hashlib.sha256(f"{prefix}{parent_image_id}|{annotation_id}".encode("utf-8")).hexdigest()
+
+
+def _empty_bucket_counts() -> dict[str, int]:
+    return {"1": 0, "2": 0, "3": 0, "4+": 0}
 
 
 def _load_schema() -> dict:
@@ -111,22 +128,26 @@ def markdown_report(report: dict) -> bytes:
         f"- Selection algorithm/version: `{report['selection_algorithm_version']}`",
         f"- Seed: `{report['seed']}`",
         f"- Input annotation SHA-256: `{report['input_annotation_checksum']['sha256']}`",
-        f"- Eligible real annotations: {report['eligible_counts']['real']}",
-        f"- Eligible fake annotations: {report['eligible_counts']['fake']}",
-        f"- Excluded multi-annotation parents: {report['excluded_multi_annotation_parent_count']}",
-        f"- Excluded invalid/unknown-category annotations: {report['excluded_invalid_or_unknown_category_count']}",
+        f"- Eligible label-pure real parents: {report['eligible_label_pure_parent_counts']['real']}",
+        f"- Eligible label-pure fake parents: {report['eligible_label_pure_parent_counts']['fake']}",
+        f"- Mixed-label parents excluded: {report['mixed_label_parent_count']}",
+        f"- Unknown-category parents excluded: {report['unknown_category_parent_count']}",
+        f"- Invalid parents excluded: {report['invalid_parent_count']}",
+        f"- Original single-face gate: real {report['original_single_annotation_gate']['real_eligible']}, fake {report['original_single_annotation_gate']['fake_eligible']}, required {report['original_single_annotation_gate']['required_per_label']}",
         f"- Requested per label: {report['requested_count_per_label']}",
         f"- Selected real annotations: {report['selected_counts']['real']}",
         f"- Selected fake annotations: {report['selected_counts']['fake']}",
         f"- Unique parent images: {report['unique_parent_image_count']}",
         f"- Duplicate parent images: {report['duplicate_parent_image_count']}",
+        f"- One selected record per parent: **{report['one_selected_record_per_parent']}**",
+        f"- Zero mixed-label parents selected: **{report['zero_mixed_label_parents_selected']}**",
+        f"- Zero shared parent IDs across labels: **{report['zero_shared_parent_ids_across_labels']}**",
         f"- Quotas satisfied: **{report['quotas_satisfied']}**",
         f"- Determinism status: **{report['determinism_status']}**",
         f"- Selection CSV SHA-256: `{report['selection_csv_sha256']}`",
-        "",
-        "## Limitations",
-        "",
     ]
+    lines.extend(["", "## Complexity Matching", "", f"- Requested from selected real parents: {report['requested_complexity_distribution']}", f"- Achieved for fake parents: {report['achieved_fake_complexity_distribution']}", f"- Bucket redistributions: {report['bucket_redistributions']}"])
+    lines.extend(["", "## Limitations", ""])
     lines.extend(f"- {item}" for item in report["limitations"])
     return ("\n".join(lines) + "\n").encode("utf-8")
 
@@ -177,30 +198,35 @@ def select_openforensics_faces(
         annotation_ids.add(annotation_id)
         annotations_by_parent[annotation.get("image_id")].append(annotation)
 
-    unknown_category_annotations = [annotation for annotation in payload["annotations"] if annotation.get("category_id") not in APPROVED_LABELS]
-    if unknown_category_annotations:
-        raise SelectionError(f"Unknown category references rejected: {len(unknown_category_annotations)} annotation(s).")
-
-    excluded_invalid = 0
-    eligible: dict[str, list[tuple[str, str, dict[str, str]]]] = {"real": [], "fake": []}
-    excluded_multi_parents = sum(1 for image_id, items in annotations_by_parent.items() if image_id in images and len(items) > 1)
+    eligible: dict[str, list[dict]] = {"real": [], "fake": []}
+    invalid_parent_count = 0
+    unknown_category_parent_count = 0
+    mixed_label_parent_count = 0
+    original_single_counts = {"real": 0, "fake": 0}
     seed = config["pilot"]["seed"]
     dataset_version = config["dataset_version"]
     for image_id, annotations in annotations_by_parent.items():
         if image_id not in images:
-            excluded_invalid += len(annotations)
+            invalid_parent_count += 1
             continue
-        if len(annotations) != 1:
+        if any(annotation.get("category_id") not in APPROVED_LABELS for annotation in annotations):
+            unknown_category_parent_count += 1
             continue
-        annotation = annotations[0]
-        if not _valid_bbox(annotation.get("bbox")):
-            excluded_invalid += 1
+        if any(not _valid_bbox(annotation.get("bbox")) for annotation in annotations):
+            invalid_parent_count += 1
             continue
-        category_id = annotation["category_id"]
-        label = APPROVED_LABELS[category_id]
-        annotation_id = annotation["id"]
-        rank_hash = hashlib.sha256(f"{seed}|openforensics-v{dataset_version}|{image_id}|{annotation_id}".encode("utf-8")).hexdigest()
-        bbox = annotation["bbox"]
+        labels = {APPROVED_LABELS[annotation["category_id"]] for annotation in annotations}
+        if len(labels) != 1:
+            mixed_label_parent_count += 1
+            continue
+        label = labels.pop()
+        chosen_annotation = min(
+            annotations,
+            key=lambda annotation: (_rank_hash(seed, dataset_version, image_id, annotation["id"], "face-choice"), str(annotation["id"])),
+        )
+        annotation_id = chosen_annotation["id"]
+        category_id = chosen_annotation["category_id"]
+        bbox = chosen_annotation["bbox"]
         parent_image_id = str(image_id)
         row = {
             "selection_schema_version": SELECTION_SCHEMA_VERSION,
@@ -224,26 +250,81 @@ def select_openforensics_faces(
             "selection_seed": str(seed),
             "selection_rank": "",
         }
-        eligible[label].append((rank_hash, parent_image_id, str(annotation_id), row))
+        complexity = len(annotations)
+        candidate = {
+            "rank_hash": _rank_hash(seed, dataset_version, image_id, annotation_id),
+            "parent_image_id": parent_image_id,
+            "annotation_id": str(annotation_id),
+            "complexity": complexity,
+            "bucket": _complexity_bucket(complexity),
+            "row": row,
+        }
+        eligible[label].append(candidate)
+        if complexity == 1:
+            original_single_counts[label] += 1
 
     eligible_counts = {label: len(records) for label, records in eligible.items()}
     target = config["pilot"]["target_per_label"]
     if any(eligible_counts[label] < target for label in APPROVED_LABELS.values()):
         raise SelectionError(
-            "Insufficient eligible single-annotation parents: "
+            "Insufficient eligible label-pure parents: "
             f"real={eligible_counts['real']}, fake={eligible_counts['fake']}, requested_per_label={target}."
         )
+    candidate_key = lambda item: (item["rank_hash"], item["parent_image_id"], item["annotation_id"])
+    real_candidates = sorted(eligible["real"], key=lambda item: (item["complexity"] != 1, *candidate_key(item)))
+    selected_by_label: dict[str, list[dict]] = {"real": real_candidates[:target], "fake": []}
+    requested_complexity_distribution = _empty_bucket_counts()
+    for item in selected_by_label["real"]:
+        requested_complexity_distribution[item["bucket"]] += 1
+
+    fake_by_bucket = {bucket: sorted([item for item in eligible["fake"] if item["bucket"] == bucket], key=candidate_key) for bucket in _empty_bucket_counts()}
+    used_fake_parents: set[str] = set()
+    redistributions: list[dict[str, object]] = []
+    bucket_order = ["1", "2", "3", "4+"]
+    shortages: list[tuple[str, int]] = []
+    for bucket in bucket_order:
+        requested = requested_complexity_distribution[bucket]
+        exact = fake_by_bucket[bucket][:requested]
+        selected_by_label["fake"].extend(exact)
+        used_fake_parents.update(item["parent_image_id"] for item in exact)
+        if len(exact) < requested:
+            shortages.append((bucket, requested - len(exact)))
+    for requested_bucket, needed in shortages:
+        requested_index = bucket_order.index(requested_bucket)
+        fallback_buckets = bucket_order[requested_index + 1:] + list(reversed(bucket_order[:requested_index]))
+        for actual_bucket in fallback_buckets:
+            available = [item for item in fake_by_bucket[actual_bucket] if item["parent_image_id"] not in used_fake_parents]
+            taken = available[:needed]
+            if taken:
+                selected_by_label["fake"].extend(taken)
+                used_fake_parents.update(item["parent_image_id"] for item in taken)
+                redistributions.append({"requested_bucket": requested_bucket, "selected_bucket": actual_bucket, "count": len(taken)})
+                needed -= len(taken)
+            if needed == 0:
+                break
+        if needed:
+            raise SelectionError(
+                f"Insufficient fake parents after deterministic bucket redistribution for {requested_bucket}: short {needed}."
+            )
+
     selected: list[dict[str, str]] = []
     for label in ("real", "fake"):
-        ordered = sorted(eligible[label], key=lambda item: (item[0], item[1], item[2]))
-        for rank, (_, _, _, row) in enumerate(ordered[:target], start=1):
-            row["selection_rank"] = str(rank)
-            selected.append(row)
+        for rank, item in enumerate(selected_by_label[label], start=1):
+            item["row"]["selection_rank"] = str(rank)
+            selected.append(item["row"])
 
     validate_selection_rows(selected)
     parent_counts = Counter(row["parent_image_id"] for row in selected)
     if any(count != 1 for count in parent_counts.values()):
         raise SelectionError("Pilot selection must contain exactly one annotation per parent image.")
+    real_parent_ids = {item["parent_image_id"] for item in selected_by_label["real"]}
+    fake_parent_ids = {item["parent_image_id"] for item in selected_by_label["fake"]}
+    if real_parent_ids & fake_parent_ids:
+        raise SelectionError("Pilot selection cannot share parent images across labels.")
+    selected_complexity = {label: _empty_bucket_counts() for label in ("real", "fake")}
+    for label, items in selected_by_label.items():
+        for item in items:
+            selected_complexity[label][item["bucket"]] += 1
     csv_payload = _csv_bytes(selected)
     report = {
         "report_version": "1.0",
@@ -253,20 +334,31 @@ def select_openforensics_faces(
         "dataset_version": dataset_version,
         "annotation_file": annotations_path.name,
         "input_annotation_checksum": {"sha256": annotation_sha256, "md5": annotation_config.get("md5", "")},
-        "eligible_counts": eligible_counts,
-        "excluded_multi_annotation_parent_count": excluded_multi_parents,
-        "excluded_invalid_or_unknown_category_count": excluded_invalid,
+        "eligible_label_pure_parent_counts": eligible_counts,
+        "mixed_label_parent_count": mixed_label_parent_count,
+        "unknown_category_parent_count": unknown_category_parent_count,
+        "invalid_parent_count": invalid_parent_count,
+        "original_single_annotation_gate": {"real_eligible": original_single_counts["real"], "fake_eligible": original_single_counts["fake"], "required_per_label": target, "status": "failed"},
         "requested_count_per_label": target,
         "selected_counts": dict(sorted(Counter(row["label"] for row in selected).items())),
+        "selected_parent_complexity_by_label": selected_complexity,
+        "requested_complexity_distribution": requested_complexity_distribution,
+        "achieved_fake_complexity_distribution": selected_complexity["fake"],
+        "bucket_redistributions": redistributions,
+        "selected_single_annotation_parent_counts": {label: selected_complexity[label]["1"] for label in ("real", "fake")},
+        "selected_multi_annotation_parent_counts": {label: target - selected_complexity[label]["1"] for label in ("real", "fake")},
         "unique_parent_image_count": len(parent_counts),
         "duplicate_parent_image_count": sum(count - 1 for count in parent_counts.values() if count > 1),
+        "one_selected_record_per_parent": True,
+        "zero_mixed_label_parents_selected": True,
+        "zero_shared_parent_ids_across_labels": True,
         "seed": seed,
         "selection_csv_sha256": hashlib.sha256(csv_payload).hexdigest(),
         "determinism_status": "pass",
         "quotas_satisfied": True,
         "limitations": [
-            "This pilot selects only parent images with exactly one COCO face annotation.",
-            "The pilot does not represent multi-face parent images, which remain in scope for a later dataset version.",
+            "Every selected parent contributes exactly one face record, even when it has multiple face annotations.",
+            "Parents containing both real and fake annotations, unknown categories, or invalid annotations are excluded.",
             "No image files were downloaded, decoded, hashed, cropped, or used for model training.",
             "generation_source is blank because the official annotation categories do not identify a specific generator or manipulation technique.",
         ],
