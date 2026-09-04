@@ -28,3 +28,12 @@ pilot:
     fake_eligible: 5262
     required_per_label: 400
     status: infeasible
+archive_mapping:
+  canonical_record_id: "5528418"
+  allowed_hosts: [zenodo.org, www.zenodo.org]
+  train_archives:
+    - {name: Train_part_1.zip, size_bytes: 4468028251, md5: 3fce7b51718c506135ec118d439e3522}
+    - {name: Train_part_2.zip, size_bytes: 4485069008, md5: 78db7c5a8b4c2c943428b8312beebb81}
+    - {name: Train_part_3.zip, size_bytes: 4449860724, md5: 8eff2225f34b614d298ca1c73f47ad68}
+    - {name: Train_part_4.zip, size_bytes: 4534688984, md5: a59351777587618f49aefe0a95438718}
+    - {name: Train_part_5.zip, size_bytes: 1981870517, md5: 4d60a35c3956f36876c815a73e3dce39}
