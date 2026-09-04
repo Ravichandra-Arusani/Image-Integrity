@@ -1,13 +1,22 @@
 schema_version: "1.0"
-dataset_id: face-dataset
-dataset_version: "v1"
-sources: []
-# Add a source entry for every imported folder. Example:
-# - path_prefix: real
-#   label: real
-#   source_id: source-real-v1
-#   source_group: "{relative_path}"
-#   group_basis: dataset-provided-identity
-#   group_quality: verified
-#   generation_source: ""
-#   license_id: dataset-license-id
+dataset_id: openforensics
+dataset_version: "1.0.0"
+license_id: CC-BY-NC-SA-4.0
+access_date: "2026-09-04"
+source_urls:
+  zenodo: https://zenodo.org/record/5528418
+  project: https://sites.google.com/view/ltnghia/research/openforensics
+  paper: https://openaccess.thecvf.com/content/ICCV2021/html/Le_OpenForensics_Large-Scale_Challenging_Dataset_for_Multi-Face_Forgery_Detection_and_Segmentation_ICCV_2021_paper.html
+  license: https://creativecommons.org/licenses/by-nc-sa/4.0/
+annotation:
+  file_name: Train_poly.json
+  partition: Train
+  md5: 37a081e324f35b4605d70e7b781e8dd9
+  sha256: c09e3dfa8b024f4a82c6b0f39fe9c3995436d297c1d3512b2457656adde6d7e0
+label_mapping:
+  "0": real
+  "1": fake
+pilot:
+  seed: 20260901
+  target_per_label: 400
+  single_annotation_parent_only: true

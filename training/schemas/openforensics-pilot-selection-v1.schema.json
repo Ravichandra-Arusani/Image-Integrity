@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "imageintegrity/openforensics-pilot-selection/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["selection_schema_version", "dataset_id", "dataset_version", "face_record_id", "parent_image_id", "file_name", "annotation_id", "category_id", "category_name", "label", "bbox_x", "bbox_y", "bbox_width", "bbox_height", "source_group", "group_id", "group_basis", "generation_source", "selection_seed", "selection_rank"],
+  "properties": {
+    "selection_schema_version": {"const": "1.0"},
+    "dataset_id": {"const": "openforensics"},
+    "dataset_version": {"const": "1.0.0"},
+    "face_record_id": {"type": "string", "minLength": 1},
+    "parent_image_id": {"type": "string", "minLength": 1},
+    "file_name": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(^|/)\\.\\.(/|$)).+$"},
+    "annotation_id": {"type": "string", "minLength": 1},
+    "category_id": {"enum": ["0", "1"]},
+    "category_name": {"enum": ["Real", "Fake"]},
+    "label": {"enum": ["real", "fake"]},
+    "bbox_x": {"type": "string"},
+    "bbox_y": {"type": "string"},
+    "bbox_width": {"type": "string"},
+    "bbox_height": {"type": "string"},
+    "source_group": {"type": "string", "pattern": "^image:.+"},
+    "group_id": {"type": "string", "pattern": "^image:.+"},
+    "group_basis": {"const": "coco-image-id"},
+    "generation_source": {"const": ""},
+    "selection_seed": {"type": "string", "pattern": "^[0-9]+$"},
+    "selection_rank": {"type": "string", "pattern": "^[1-9][0-9]*$"}
+  }
+}
