@@ -10,7 +10,7 @@ import pytest
 
 import training.openforensics_archive_mapping as mapping
 import training.probe_remote_archive as probe_cli
-from training.openforensics_archive_mapping import ArchiveMappingError, ArchiveSpec, ControlledRangeSession, RangeBudget, RedirectBlocked, immutable_write, map_selected_rows, safe_member_index, validate_map_rows
+from training.openforensics_archive_mapping import ArchiveMappingError, ArchiveSpec, ControlledRangeSession, RangeBudget, RedirectBlocked, immutable_write, load_annotation_member_path_transform, map_selected_rows, safe_member_index, validate_map_rows
 from remotezip import RemoteZip
 
 
@@ -118,6 +118,20 @@ def test_exact_mapping_is_deterministic_and_rejects_cross_archive_duplicates() -
     with pytest.raises(ArchiveMappingError, match="multiple archives"):
         map_selected_rows(selected, specs, {specs[0].name: {info.filename: info}, specs[1].name: {info.filename: info}})
     validate_map_rows(rows)
+
+
+def test_audited_images_prefix_transform_is_exact_and_never_falls_back_to_basename() -> None:
+    config = Path(__file__).parents[1] / "configs" / "dataset-v1.yaml"
+    transform = load_annotation_member_path_transform(config)
+    assert transform("Images/Train/a.jpg") == "Train/a.jpg"
+    with pytest.raises(ArchiveMappingError, match="Images/ prefix"):
+        transform("Train/a.jpg")
+
+    info = zipfile.ZipInfo("elsewhere/a.jpg"); info.file_size = info.compress_size = 1; info.CRC = 1; info.compress_type = 0
+    specs = [ArchiveSpec("Train_part_1.zip", 1, "a")]
+    selected = [{"parent_image_id": str(index), "file_name": "Images/Train/a.jpg", "label": "real" if index < 400 else "fake"} for index in range(800)]
+    with pytest.raises(ArchiveMappingError, match="mapped exactly once"):
+        map_selected_rows(selected, specs, {specs[0].name: {info.filename: info}}, annotation_to_member_path=transform)
 
 
 def test_immutable_outputs_reject_non_identical_replacement(tmp_path) -> None:

@@ -8,6 +8,7 @@ import stat
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import Callable
 from urllib.parse import quote, urljoin, urlparse
 
 import requests
@@ -72,6 +73,27 @@ def load_archive_specs(config_path: Path) -> list[ArchiveSpec]:
     if len(specs) != 5 or any("/" in spec.name or "\\" in spec.name for spec in specs):
         raise ArchiveMappingError("Exactly five safe Train archive filenames are required.")
     return specs
+
+
+def load_annotation_member_path_transform(config_path: Path) -> Callable[[str], str]:
+    """Load the one audited annotation-to-archive path transformation.
+
+    The archive diagnostic established that all official Train members omit only
+    the leading ``Images/`` used by the annotation file.  This is deliberately
+    not a general path normalization or basename lookup.
+    """
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    transform = config.get("archive_mapping", {}).get("annotation_member_path_transform", {})
+    if transform != {"version": "strip-images-prefix-v1", "annotation_prefix": "Images/"}:
+        raise ArchiveMappingError("Archive member path transformation is not the audited OpenForensics prefix rule.")
+
+    def transform_path(annotation_path: str) -> str:
+        normalized = _normalized_member_name(annotation_path)
+        if not normalized.startswith("Images/"):
+            raise ArchiveMappingError(f"Annotation path does not use the audited Images/ prefix: {annotation_path}")
+        return _normalized_member_name(normalized.removeprefix("Images/"))
+
+    return transform_path
 
 
 def canonical_archive_url(spec: ArchiveSpec) -> str:
@@ -224,7 +246,7 @@ def list_remote_members(spec: ArchiveSpec) -> tuple[dict[str, object], RangeBudg
         session.close()
 
 
-def map_selected_rows(selected_rows: list[dict[str, str]], specs: list[ArchiveSpec], members: dict[str, dict[str, object]]) -> list[dict[str, str]]:
+def map_selected_rows(selected_rows: list[dict[str, str]], specs: list[ArchiveSpec], members: dict[str, dict[str, object]], *, annotation_to_member_path: Callable[[str], str] | None = None) -> list[dict[str, str]]:
     if len(selected_rows) != 800 or len({row["parent_image_id"] for row in selected_rows}) != 800:
         raise ArchiveMappingError("Archive mapping requires exactly 800 unique selected parents.")
     locations: dict[str, list[tuple[ArchiveSpec, object]]] = {}
@@ -235,7 +257,8 @@ def map_selected_rows(selected_rows: list[dict[str, str]], specs: list[ArchiveSp
         raise ArchiveMappingError("A normalized member name occurs in multiple archives.")
     rows: list[dict[str, str]] = []
     for selected in sorted(selected_rows, key=lambda row: (row["label"], row["parent_image_id"])):
-        found = locations.get(selected["file_name"], [])
+        member_path = annotation_to_member_path(selected["file_name"]) if annotation_to_member_path else selected["file_name"]
+        found = locations.get(member_path, [])
         if len(found) != 1:
             raise ArchiveMappingError(f"Selected file is not mapped exactly once: {selected['file_name']}")
         spec, info = found[0]

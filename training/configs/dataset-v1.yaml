@@ -31,6 +31,10 @@ pilot:
 archive_mapping:
   canonical_record_id: "5528418"
   allowed_hosts: [zenodo.org, www.zenodo.org]
+  # Central-directory diagnostic: Images/Train/<file> maps to Train/<file> only.
+  annotation_member_path_transform:
+    version: strip-images-prefix-v1
+    annotation_prefix: "Images/"
   train_archives:
     - {name: Train_part_1.zip, size_bytes: 4468028251, md5: 3fce7b51718c506135ec118d439e3522}
     - {name: Train_part_2.zip, size_bytes: 4485069008, md5: 78db7c5a8b4c2c943428b8312beebb81}

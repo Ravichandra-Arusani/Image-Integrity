@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from training.openforensics_archive_mapping import immutable_write, list_remote_members, load_archive_specs, map_selected_rows, validate_map_rows
+from training.openforensics_archive_mapping import immutable_write, list_remote_members, load_annotation_member_path_transform, load_archive_specs, map_selected_rows, validate_map_rows
 
 parser = argparse.ArgumentParser(description="Map the sealed OpenForensics pilot through remote ZIP central directories only.")
 parser.add_argument("--selection-csv", required=True, type=Path)
@@ -19,7 +19,8 @@ with args.selection_csv.open(newline="", encoding="utf-8") as handle:
     selected = list(csv.DictReader(handle))
 specs = load_archive_specs(args.config)
 members = {spec.name: list_remote_members(spec)[0] for spec in specs}
-rows = map_selected_rows(selected, specs, members)
+transform = load_annotation_member_path_transform(args.config)
+rows = map_selected_rows(selected, specs, members, annotation_to_member_path=transform)
 validate_map_rows(rows)
 output = __import__("io").StringIO(newline="")
 writer = csv.DictWriter(output, fieldnames=rows[0].keys(), lineterminator="\n"); writer.writeheader(); writer.writerows(rows)
