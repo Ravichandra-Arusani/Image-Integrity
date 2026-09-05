@@ -4,10 +4,12 @@ import io
 import threading
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
 import training.openforensics_archive_mapping as mapping
+import training.probe_remote_archive as probe_cli
 from training.openforensics_archive_mapping import ArchiveMappingError, ArchiveSpec, ControlledRangeSession, RangeBudget, RedirectBlocked, immutable_write, map_selected_rows, safe_member_index, validate_map_rows
 from remotezip import RemoteZip
 
@@ -124,3 +126,22 @@ def test_immutable_outputs_reject_non_identical_replacement(tmp_path) -> None:
     immutable_write({path: b"first\n"})
     with pytest.raises(ArchiveMappingError, match="immutable"):
         immutable_write({path: b"second\n"})
+
+
+def test_probe_reports_are_atomic_immutable_and_require_all_success(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Path(__file__).parents[1] / "configs" / "dataset-v1.yaml"
+    specs = mapping.load_archive_specs(config)
+    def successful_probe(spec: ArchiveSpec) -> dict[str, object]:
+        return {"content_length": spec.size_bytes, "http_status": 206, "content_range": f"bytes 0-65535/{spec.size_bytes}", "requested_bytes": 65536, "returned_bytes": 65536, "range_supported": True}
+    monkeypatch.setattr(probe_cli, "probe_archive", successful_probe)
+    results = probe_cli.run_probes(config)
+    assert len(results) == 5 and all(result["probe_status"] == "pass" for result in results)
+    json_path, markdown_path = tmp_path / "probe.json", tmp_path / "probe.md"
+    payloads = {json_path: b"{}\n", markdown_path: probe_cli._markdown(results)}
+    probe_cli._atomic_immutable_write(payloads)
+    probe_cli._atomic_immutable_write(payloads)
+    with pytest.raises(ArchiveMappingError, match="immutable"):
+        probe_cli._atomic_immutable_write({json_path: b"different\n", markdown_path: payloads[markdown_path]})
+    monkeypatch.setattr(probe_cli, "probe_archive", lambda _: {"content_length": 1})
+    with pytest.raises(ArchiveMappingError, match="sizes differ"):
+        probe_cli.run_probes(config)
