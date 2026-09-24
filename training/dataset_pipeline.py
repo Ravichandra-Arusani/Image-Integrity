@@ -7,7 +7,6 @@ import random
 import uuid
 import warnings
 from collections import Counter, defaultdict
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
@@ -21,6 +20,8 @@ MAX_DIMENSION = 8192
 MAX_PIXELS = 40_000_000
 MANIFEST_FIELDS = ["manifest_version", "dataset_id", "dataset_version", "image_id", "relative_path", "label", "source_id", "source_group", "group_basis", "group_quality", "generation_source", "sha256", "pixel_sha256", "phash", "width", "height", "format", "file_size_bytes", "license_id"]
 ASSIGNMENT_FIELDS = ["image_id", "split", "effective_group_id", "seed", "manifest_sha256"]
+NEAR_FIELDS = ["image_id_a", "image_id_b", "phash_distance", "review_status"]
+SPLIT_RATIOS = {"train": .70, "validation": .15, "test": .15}
 
 
 class DatasetError(ValueError):
@@ -145,31 +146,32 @@ def canonicalize(rows: list[dict[str, str]]) -> tuple[list[dict[str, str]], list
             seen[key] = row
             canonical.append(row)
         else:
+            if existing["label"] != row["label"]:
+                raise DatasetError("Conflicting labels for identical decoded pixels.")
             kind = "exact" if existing["sha256"] == row["sha256"] else "pixel-identical-reencode"
             duplicates.append({"canonical_image_id": existing["image_id"], "duplicate_image_id": row["image_id"], "canonical_relative_path": existing["relative_path"], "duplicate_relative_path": row["relative_path"], "duplicate_kind": kind})
     return canonical, duplicates
 
 
 def near_duplicate_candidates(rows: list[dict[str, str]], threshold: int = 6) -> list[dict[str, str]]:
-    buckets: dict[str, list[dict[str, str]]] = defaultdict(list)
-    for row in rows:
-        value = int(row["phash"], 16)
-        for offset in range(0, 64, 16):
-            buckets[f"{offset}:{(value >> offset) & 0xffff:04x}"].append(row)
-    pairs: set[tuple[str, str]] = set()
+    # Exhaustive O(n^2) comparison is intentionally used for bounded pilot data.
+    # Four equal-bit buckets are NOT complete for Hamming distance <= 6.
+    if type(threshold) is not int or not 0 <= threshold <= 64:
+        raise DatasetError("pHash threshold must be an integer between 0 and 64.")
+    if len({row["image_id"] for row in rows}) != len(rows):
+        raise DatasetError("Duplicate image IDs in similarity inputs.")
+    ordered = sorted(rows, key=lambda row: row["image_id"])
+    values = [int(row["phash"], 16) for row in ordered]
+    if any(len(row["phash"]) != 16 for row in ordered) or any(v < 0 or v >= 2**64 for v in values):
+        raise DatasetError("Expected a 64-bit pHash.")
     result: list[dict[str, str]] = []
-    by_id = {row["image_id"]: row for row in rows}
-    for members in buckets.values():
-        for index, left in enumerate(members):
-            for right in members[index + 1:]:
-                pair = tuple(sorted((left["image_id"], right["image_id"])))
-                if pair in pairs:
-                    continue
-                pairs.add(pair)
-                distance = int(left["phash"], 16) ^ int(right["phash"], 16)
-                if distance.bit_count() <= threshold:
-                    result.append({"image_id_a": pair[0], "image_id_b": pair[1], "phash_distance": str(distance.bit_count()), "review_status": "unresolved"})
-    return sorted(result, key=lambda row: (row["image_id_a"], row["image_id_b"]))
+    for i, left in enumerate(ordered):
+        for j in range(i + 1, len(ordered)):
+            distance = (values[i] ^ values[j]).bit_count()
+            if distance <= threshold:
+                result.append({"image_id_a": left["image_id"], "image_id_b": ordered[j]["image_id"],
+                               "phash_distance": str(distance), "review_status": "unresolved"})
+    return result
 
 
 def build_summary(config: dict, rows: list[dict[str, str]], errors: list[dict[str, str]], duplicates: list[dict[str, str]], near: list[dict[str, str]], manifest: Path) -> dict:
@@ -190,76 +192,190 @@ def read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def create_splits(manifest_path: Path, near_path: Path, output_dir: Path, seed: int, near_policy: str) -> None:
-    rows = read_csv(manifest_path)
-    near_rows = read_csv(near_path)
-    unresolved = [row for row in near_rows if row["review_status"] == "unresolved"]
-    if unresolved and near_policy == "block":
-        raise DatasetError("Unresolved near-duplicate candidates block split creation.")
+def read_table(path: Path, required: list[str]) -> tuple[list[str], list[dict[str, str]]]:
+    """Reject malformed CSV structure instead of silently losing duplicate columns."""
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        fields = reader.fieldnames or []
+        if len(fields) != len(set(fields)) or not set(required).issubset(fields):
+            raise DatasetError(f"Invalid CSV header: {path.name}")
+        rows = list(reader)
+    if any(None in row or any(value is None for value in row.values()) for row in rows):
+        raise DatasetError(f"Malformed CSV row: {path.name}")
+    return fields, rows
+
+
+def relationship_components(rows: list[dict[str, str]], near_rows: list[dict[str, str]],
+                            near_policy: str) -> dict[str, str]:
+    """Reconstruct label-independent connected components from manifest evidence."""
     if near_policy not in {"block", "group"}:
         raise DatasetError("near_policy must be block or group")
-    parent = {row["image_id"]: row["image_id"] for row in rows}
+    ids = [row["image_id"] for row in rows]
+    if not rows or any(not value for value in ids) or len(set(ids)) != len(ids):
+        raise DatasetError("Manifest must contain nonempty, unique image IDs.")
+    if any(row["label"] not in {"real", "fake"} or not row["source_group"] for row in rows):
+        raise DatasetError("Manifest requires explicit real/fake labels and source groups.")
+    parent = {value: value for value in ids}
+
     def find(value: str) -> str:
         while parent[value] != value:
             parent[value] = parent[parent[value]]
             value = parent[value]
         return value
+
     def union(left: str, right: str) -> None:
-        left_root, right_root = find(left), find(right)
-        if left_root != right_root:
-            parent[right_root] = left_root
-    # First union source groups, then conservatively join near-duplicate candidates.
-    representatives: dict[tuple[str, str], str] = {}
-    for row in rows:
-        key = (row["label"], row["source_group"])
-        if key in representatives:
-            union(representatives[key], row["image_id"])
-        else:
-            representatives[key] = row["image_id"]
+        a, b = sorted((find(left), find(right)))
+        parent[b] = a
+
+    representatives: dict[tuple, dict[str, str]] = {}
+    for row in sorted(rows, key=lambda item: item["image_id"]):
+        namespace = (row["dataset_id"], row["dataset_version"])
+        keys = [("source", *namespace, row["source_group"])]
+        for field in ("parent_image_id", "sample_id"):
+            if row.get(field):
+                keys.append((field, *namespace, row[field]))
+        # Crop exact identity spans source/dataset boundaries. Parent identity is
+        # grouping evidence, not proof that different annotated faces share a label.
+        for field in ("sha256", "pixel_sha256", "parent_sha256", "parent_pixel_sha256"):
+            if row.get(field):
+                keys.append((field, row[field]))
+        for key in keys:
+            previous = representatives.setdefault(key, row)
+            if key[0] in {"sha256", "pixel_sha256", "sample_id"} and previous["label"] != row["label"]:
+                raise DatasetError("Conflicting labels for identical samples or decoded pixels.")
+            union(previous["image_id"], row["image_id"])
+    seen_pairs: set[tuple[str, str]] = set()
     for row in near_rows:
-        if near_policy == "group" or row["review_status"] == "confirmed_duplicate":
-            union(row["image_id_a"], row["image_id_b"])
-    groups: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
-    for row in rows:
-        groups[(row["label"], find(row["image_id"]))].append(row)
-    assignments: dict[str, str] = {}
-    rng = random.Random(seed)
+        a, b = row["image_id_a"], row["image_id_b"]
+        pair = tuple(sorted((a, b)))
+        status = row["review_status"]
+        if a not in parent or b not in parent or a == b or pair in seen_pairs:
+            raise DatasetError("Invalid or duplicate relationship endpoints.")
+        seen_pairs.add(pair)
+        if status not in {"unresolved", "confirmed_duplicate", "conservative_group", "unrelated"}:
+            raise DatasetError("Unknown relationship review status.")
+        if status == "unresolved" and near_policy == "block":
+            raise DatasetError("Unresolved near-duplicate candidates block split creation.")
+        if status != "unrelated":
+            union(a, b)
+    return {value: find(value) for value in sorted(ids)}
+
+
+def assign_components(rows: list[dict[str, str]], components: dict[str, str], seed: int) -> dict[str, str]:
+    groups: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for row in sorted(rows, key=lambda item: item["image_id"]):
+        groups[components[row["image_id"]]].append(row)
     for label in ("real", "fake"):
-        label_groups = [members for (group_label, _), members in groups.items() if group_label == label]
-        if len(label_groups) < 3:
+        if sum(any(row["label"] == label for row in group) for group in groups.values()) < 3:
             raise DatasetError(f"Label {label} needs at least three independent groups.")
-        rng.shuffle(label_groups)
-        totals = {"train": 0, "validation": 0, "test": 0}
-        target = {"train": sum(len(group) for group in label_groups) * .70, "validation": sum(len(group) for group in label_groups) * .15, "test": sum(len(group) for group in label_groups) * .15}
-        ordered_groups = sorted(label_groups, key=lambda group: -len(group))
-        # Seed all three partitions before balancing the remaining groups.
-        for index, group in enumerate(ordered_groups):
-            split = ("train", "validation", "test")[index] if index < 3 else min(totals, key=lambda name: (totals[name] - target[name], name))
-            totals[split] += len(group)
-            for row in group:
-                assignments[row["image_id"]] = split
+    ordered = [groups[key] for key in sorted(groups)]
+    random.Random(seed).shuffle(ordered)
+    ordered.sort(key=len, reverse=True)
+    counts = {split: Counter() for split in SPLIT_RATIOS}
+    totals = Counter(row["label"] for row in rows)
+    assignments = {}
+    for group in ordered:
+        labels = Counter(row["label"] for row in group)
+        # First provide class coverage, then minimize squared class-count error.
+        # A component is assigned once, including components with both labels.
+        def score(split: str) -> tuple:
+            uncovered = sum(counts[split][label] == 0 for label in labels)
+            improvement = sum(
+                2 * n * (totals[label] * SPLIT_RATIOS[split] - counts[split][label]) - n * n
+                for label, n in labels.items())
+            return uncovered, improvement, SPLIT_RATIOS[split]
+        chosen = max(SPLIT_RATIOS, key=score)
+        counts[chosen].update(labels)
+        assignments.update({row["image_id"]: chosen for row in group})
+    if any(counts[split][label] == 0 for split in SPLIT_RATIOS for label in ("real", "fake")):
+        raise DatasetError("Unable to provide both labels in each split without breaking components.")
+    return assignments
+
+
+def create_splits(manifest_path: Path, near_path: Path, output_dir: Path, seed: int, near_policy: str) -> None:
+    fields, rows = read_table(manifest_path, MANIFEST_FIELDS)
+    _, near_rows = read_table(near_path, NEAR_FIELDS)
+    components = relationship_components(rows, near_rows, near_policy)
+    assignments = assign_components(rows, components, seed)
     manifest_hash = file_sha256(manifest_path)
+    rows.sort(key=lambda row: row["image_id"])
+    near_rows.sort(key=lambda row: (row["image_id_a"], row["image_id_b"]))
     output_dir.mkdir(parents=True, exist_ok=True)
-    assignment_rows = [{"image_id": row["image_id"], "split": assignments[row["image_id"]], "effective_group_id": find(row["image_id"]), "seed": str(seed), "manifest_sha256": manifest_hash} for row in rows]
-    assignment_rows.sort(key=lambda row: row["image_id"])
-    write_csv(output_dir / "split-assignments.csv", ASSIGNMENT_FIELDS, assignment_rows)
-    for split in ("train", "validation", "test"):
-        split_rows = [row for row in rows if assignments[row["image_id"]] == split]
-        write_csv(output_dir / f"{split}.csv", MANIFEST_FIELDS, split_rows)
+    names = ["split-assignments.csv", "split-near-duplicates.csv", "split-metadata.json"]
+    names += [f"{split}.csv" for split in SPLIT_RATIOS]
+    if any((output_dir / name).exists() for name in names):
+        raise DatasetError("Refusing to overwrite immutable split artifacts.")
+    write_csv(output_dir / "split-assignments.csv", ASSIGNMENT_FIELDS, [
+        {"image_id": row["image_id"], "split": assignments[row["image_id"]],
+         "effective_group_id": components[row["image_id"]], "seed": str(seed), "manifest_sha256": manifest_hash}
+        for row in rows])
+    write_csv(output_dir / "split-near-duplicates.csv", NEAR_FIELDS, near_rows)
+    for split in SPLIT_RATIOS:
+        write_csv(output_dir / f"{split}.csv", fields,
+                  [row for row in rows if assignments[row["image_id"]] == split])
+    metadata = {"version": "label-independent-components-v1", "seed": seed, "ratios": SPLIT_RATIOS,
+                "near_policy": near_policy, "manifest_sha256": manifest_hash,
+                "artifact_sha256": {name: file_sha256(output_dir / name)
+                                    for name in names if name != "split-metadata.json"}}
+    (output_dir / "split-metadata.json").write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def verify_splits(manifest_path: Path, manifest_dir: Path) -> dict:
-    rows = read_csv(manifest_path)
-    assignments = read_csv(manifest_dir / "split-assignments.csv")
-    if {row["image_id"] for row in rows} != {row["image_id"] for row in assignments}:
-        raise DatasetError("Split assignments do not cover the manifest exactly once.")
+    """Validate actual CSVs and reconstruct relationships; never trust stored group IDs."""
+    fields, rows = read_table(manifest_path, MANIFEST_FIELDS)
+    _, assignments = read_table(manifest_dir / "split-assignments.csv", ASSIGNMENT_FIELDS)
+    _, near_rows = read_table(manifest_dir / "split-near-duplicates.csv", NEAR_FIELDS)
+    metadata = json.loads((manifest_dir / "split-metadata.json").read_text(encoding="utf-8"))
+    if (metadata.get("version") != "label-independent-components-v1" or metadata.get("ratios") != SPLIT_RATIOS
+            or type(metadata.get("seed")) is not int):
+        raise DatasetError("Invalid split metadata.")
+    components = relationship_components(rows, near_rows, metadata.get("near_policy"))
+    expected = {row["image_id"]: row for row in rows}
+    ids = [row["image_id"] for row in assignments]
+    if len(ids) != len(set(ids)) or set(ids) != set(expected):
+        raise DatasetError("Split assignments must cover every sample exactly once; duplicate or missing assignment.")
+    manifest_hash = file_sha256(manifest_path)
+    if metadata.get("manifest_sha256") != manifest_hash:
+        raise DatasetError("Stale manifest hash in split metadata.")
     groups: dict[str, set[str]] = defaultdict(set)
+    by_id = {row["image_id"]: row for row in assignments}
     for row in assignments:
-        groups[row["effective_group_id"]].add(row["split"])
+        if row["split"] not in SPLIT_RATIOS:
+            raise DatasetError("Unknown split name.")
+        if row["manifest_sha256"] != manifest_hash or row["seed"] != str(metadata["seed"]):
+            raise DatasetError("Stale assignment hash or seed.")
+        component = components[row["image_id"]]
+        if row["effective_group_id"] != component:
+            raise DatasetError("Stored component differs from reconstructed source/parent/duplicate component.")
+        groups[component].add(row["split"])
     if any(len(splits) != 1 for splits in groups.values()):
-        raise DatasetError("An effective duplicate group crosses split boundaries.")
-    labels_by_id = {row["image_id"]: row["label"] for row in rows}
-    label_splits = {(labels_by_id[row["image_id"]], row["split"]) for row in assignments}
-    if len(label_splits) != 6:
-        raise DatasetError("Every label must occur in every split.")
-    return {"status": "PASS", "manifest_sha256": file_sha256(manifest_path), "exact_split_overlap": 0, "duplicate_group_overlap": 0, "assignments": len(assignments)}
+        raise DatasetError("A source/parent/duplicate component crosses split boundaries.")
+    seen = set()
+    counts = {}
+    component_counts = {}
+    for split in SPLIT_RATIOS:
+        split_fields, split_rows = read_table(manifest_dir / f"{split}.csv", fields)
+        if split_fields != fields:
+            raise DatasetError("Split CSV columns differ from training manifest.")
+        labels = Counter()
+        for row in split_rows:
+            image_id = row["image_id"]
+            if image_id in seen or image_id not in expected:
+                raise DatasetError("Duplicate or unknown sample in split CSVs.")
+            seen.add(image_id)
+            if row != expected[image_id] or by_id[image_id]["split"] != split:
+                raise DatasetError("Split CSV contents disagree with manifest or assignments.")
+            labels[row["label"]] += 1
+        if set(labels) != {"real", "fake"}:
+            raise DatasetError("Every label must occur in every split.")
+        counts[split] = {"real": labels["real"], "fake": labels["fake"], "total": len(split_rows)}
+        component_counts[split] = len({components[row["image_id"]] for row in split_rows})
+    if seen != set(expected):
+        raise DatasetError("Split CSVs do not cover every accepted sample exactly once.")
+    hashes = metadata.get("artifact_sha256", {})
+    names = {"split-assignments.csv", "split-near-duplicates.csv"} | {f"{s}.csv" for s in SPLIT_RATIOS}
+    if set(hashes) != names or any(file_sha256(manifest_dir / name) != digest for name, digest in hashes.items()):
+        raise DatasetError("Split artifact hash mismatch.")
+    return {"status": "PASS", "manifest_sha256": manifest_hash, "exact_split_overlap": 0,
+            "duplicate_group_overlap": 0, "assignments": len(assignments), "components": len(groups),
+            "counts": counts, "component_counts": component_counts, "seed": metadata["seed"]}

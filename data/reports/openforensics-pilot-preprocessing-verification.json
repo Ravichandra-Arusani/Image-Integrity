@@ -1,0 +1,18 @@
+{
+  "all_crops_224x224_rgb_png_without_metadata": true,
+  "completion_sha256": "36091394e7fd9830e95bd369b356202ac7d7edba8bf75c22fc419ce8196fe8ec",
+  "crop_bytes_and_pixels_match_manifest": true,
+  "duplicate_parent_byte_hashes": 0,
+  "fake": 400,
+  "manifest_sha256": "91b79747ebb71a7ee258489c5488b5f150fb9dfef4d77b73687e1cc947c68372",
+  "real": 400,
+  "rejected": 0,
+  "repeat_run_changed_files": 0,
+  "repeat_run_verified_source_and_output_hashes": true,
+  "sample_ids_match_cropped_annotation": true,
+  "scope": "Preprocessing verification only; no split or classifier evaluation was performed.",
+  "status": "pass",
+  "unique_parent_ids": 800,
+  "unique_sample_ids": 800,
+  "verified_crops": 800
+}

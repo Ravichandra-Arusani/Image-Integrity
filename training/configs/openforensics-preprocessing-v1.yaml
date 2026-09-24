@@ -1,0 +1,12 @@
+schema_version: "1.0"
+dataset_id: openforensics
+dataset_version: "1.0.0"
+preprocessing_version: openforensics-primary-face-v1
+padding_fraction: 0.15
+output_size: 224
+output_format: PNG
+color_mode: RGB
+resize_method: LANCZOS
+rounding_policy: floor-left-top-ceil-right-bottom
+max_input_bytes: 16777216
+max_input_pixels: 40000000

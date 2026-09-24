@@ -75,3 +75,18 @@ python -m pytest training\tests -q
 ```
 
 `dataset.csv` is immutable source evidence and never contains split assignments. The split command creates immutable `split-assignments.csv`, `train.csv`, `validation.csv`, and `test.csv`. It blocks unresolved near-duplicate candidates by default; `--near-policy group` conservatively keeps each candidate group together.
+
+## Pilot Preprocessing
+
+The OpenForensics primary-face crop pipeline verifies acquired source hashes and publishes an immutable crop bundle with a manifest, statistics, and visual examples. See [the preprocessing runbook](docs/preprocessing-runbook.md) for the command and [the execution plan](docs/execution-plan.md) for the baseline and evaluation gates. Model training and measured classifier results remain pending.
+
+## Dataset Seal v1
+
+After preprocessing, verify both the original parents and derived crops, record exact and perceptual duplicate evidence, then freeze the grouped split. This command never deletes samples: every pHash candidate is listed and conservatively kept in one partition.
+
+```powershell
+python -B -m training.seal_openforensics_pilot --bundle data/processed/openforensics-pilot-v1 --raw-root data/raw/openforensics-v1.0.0 --output-dir data/manifests/openforensics-pilot-v1-seal --report data/reports/openforensics-pilot-v1-dataset-seal.json --seed 20260924 --phash-threshold 6
+python -B -m training.verify_splits --manifest data/manifests/openforensics-pilot-v1-seal/dataset.csv --manifest-dir data/manifests/openforensics-pilot-v1-seal/splits
+```
+
+`data/reports/openforensics-pilot-v1-dataset-seal.json` is the review summary. The immutable output directory contains the dataset manifest, full near-duplicate evidence, and `train.csv`, `validation.csv`, and `test.csv`. Do not use the sealed test CSV for model selection.

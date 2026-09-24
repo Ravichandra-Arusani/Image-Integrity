@@ -108,6 +108,7 @@ def test_source_groups_stay_together_and_empty_or_single_class_fail(tmp_path: Pa
     rows = read_csv(output / "dataset.csv")
     real_rows = [row for row in rows if row["label"] == "real"]
     extra_real = real_rows[0].copy(); extra_real["image_id"] = str(uuid.uuid4()); extra_real["relative_path"] = "real/extra.png"; extra_real["source_group"] = "extra-real"
+    extra_real["sha256"] = "a" * 64; extra_real["pixel_sha256"] = "b" * 64; extra_real["phash"] = "0123456789abcdef"
     rows.append(extra_real)
     for row in real_rows[:2]: row["source_group"] = "shared-real"
     custom = tmp_path / "custom.csv"; dataset_pipeline.write_csv(custom, dataset_pipeline.MANIFEST_FIELDS, rows)

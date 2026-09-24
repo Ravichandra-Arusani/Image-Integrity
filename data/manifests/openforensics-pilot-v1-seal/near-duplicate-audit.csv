@@ -1,0 +1,7 @@
+image_id_a,image_id_b,scope,phash_distance,review_status
+openforensics-v1.0.0:face:1023:1458,openforensics-v1.0.0:face:505:707,parent,0,conservative_group
+openforensics-v1.0.0:face:11816:35392,openforensics-v1.0.0:face:31810:107515,parent,0,conservative_group
+openforensics-v1.0.0:face:15751:50514,openforensics-v1.0.0:face:37665:128575,parent,0,conservative_group
+openforensics-v1.0.0:face:15801:50697,openforensics-v1.0.0:face:37742:128825,parent,0,conservative_group
+openforensics-v1.0.0:face:1685:2430,openforensics-v1.0.0:face:3083:4458,parent,0,conservative_group
+openforensics-v1.0.0:face:593:841,openforensics-v1.0.0:face:61:75,parent,0,conservative_group

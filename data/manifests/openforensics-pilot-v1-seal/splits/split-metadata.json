@@ -1,0 +1,18 @@
+{
+  "artifact_sha256": {
+    "split-assignments.csv": "c0a1e71d537624df7281603d38b980ef2d09c53b5e6925de27be6eb7eab3b549",
+    "split-near-duplicates.csv": "61942c5678eda711f703076f0ed5508e9beae6b989424e83b3d32e613f61e5e7",
+    "test.csv": "c4ce0530dbf38a65ff116be4545f8b938e238f69704495904d9eb6573b5cf93b",
+    "train.csv": "2f200174cf4b0045712f4da4bd5ff7ff5891a85bd9139ce10c02ec551d20c1aa",
+    "validation.csv": "1db9b60ec319ef05d383acffa19ae937f70fac81c003a71c5be19594a512057e"
+  },
+  "manifest_sha256": "430fb4715f1309382102a7a3bd33e522768a6fb6c67283aced0d1571a89f9336",
+  "near_policy": "group",
+  "ratios": {
+    "test": 0.15,
+    "train": 0.7,
+    "validation": 0.15
+  },
+  "seed": 20260924,
+  "version": "label-independent-components-v1"
+}

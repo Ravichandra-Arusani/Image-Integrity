@@ -1,0 +1,59 @@
+{
+  "completion_sha256": "36091394e7fd9830e95bd369b356202ac7d7edba8bf75c22fc419ce8196fe8ec",
+  "dataset_manifest_sha256": "430fb4715f1309382102a7a3bd33e522768a6fb6c67283aced0d1571a89f9336",
+  "dataset_seal": "v1",
+  "exact_crop_byte_duplicates": 0,
+  "exact_crop_pixel_duplicates": 0,
+  "exact_parent_byte_duplicates": 0,
+  "exact_parent_pixel_duplicates": 0,
+  "labels": {
+    "fake": 400,
+    "real": 400
+  },
+  "limitations": [
+    "Parent-image grouping prevents known parent overlap but does not prove identity or generator independence.",
+    "Perceptual candidates are based on 64-bit pHash at the recorded threshold; they are conservative grouping evidence, not semantic identity proof."
+  ],
+  "near_duplicate_candidates": {
+    "crop": 0,
+    "parent": 6,
+    "total": 6
+  },
+  "near_duplicate_phash_threshold": 6,
+  "near_duplicate_policy": "All candidates are recorded and conservatively grouped; no images are deleted.",
+  "preprocessing_manifest_sha256": "91b79747ebb71a7ee258489c5488b5f150fb9dfef4d77b73687e1cc947c68372",
+  "seed": 20260924,
+  "split_verification": {
+    "assignments": 800,
+    "component_counts": {
+      "test": 119,
+      "train": 556,
+      "validation": 119
+    },
+    "components": 794,
+    "counts": {
+      "test": {
+        "fake": 60,
+        "real": 60,
+        "total": 120
+      },
+      "train": {
+        "fake": 280,
+        "real": 280,
+        "total": 560
+      },
+      "validation": {
+        "fake": 60,
+        "real": 60,
+        "total": 120
+      }
+    },
+    "duplicate_group_overlap": 0,
+    "exact_split_overlap": 0,
+    "manifest_sha256": "430fb4715f1309382102a7a3bd33e522768a6fb6c67283aced0d1571a89f9336",
+    "seed": 20260924,
+    "status": "PASS"
+  },
+  "status": "pass",
+  "verified_crops": 800
+}

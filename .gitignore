@@ -29,3 +29,5 @@ training/outputs/
 uploads/
 data/raw/
 data/processed/
+
+.worktrees/
