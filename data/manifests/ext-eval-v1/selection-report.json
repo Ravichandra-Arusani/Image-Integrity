@@ -1,0 +1,35 @@
+{
+  "archive_path": "C:\\Users\\A.Ravi chandra\\OneDrive\\Desktop\\archive.zip",
+  "archive_sha256": "ddaec55d781628e9f356543aa05c4946c3e6670b9232998b538579332ce6929f",
+  "dataset": "user-supplied real_vs_fake archive; external test split",
+  "dataset_root": "C:\\Users\\A.Ravi chandra\\AppData\\Local\\Temp\\140k-faces\\real_vs_fake\\real-vs-fake",
+  "excluded_candidates": {},
+  "identity_independence": "Not established; archive metadata contains no verified identity groups.",
+  "inspected_until_quota": {
+    "fake": 250,
+    "real": 250
+  },
+  "labels_csv": "C:\\Users\\A.Ravi chandra\\AppData\\Local\\Temp\\140k-faces\\test.csv",
+  "labels_csv_sha256": "6a8d79f23f80f64950852ebab60e7b43aba29972d849613cbf1bcad9f98907ff",
+  "manifest_file": "manifest.csv",
+  "manifest_sha256": "834e5a4d78d0dd25aed0654abf537dd06fabf874c7441bd0a70cefe1fa603e17",
+  "openforensics_reference": "Dataset Seal v1; train, validation, and test manifest hashes verified",
+  "phash_threshold": 6,
+  "pool_counts": {
+    "fake": 10000,
+    "real": 10000
+  },
+  "seed": 20261102,
+  "selected_counts": {
+    "fake": 250,
+    "real": 250
+  },
+  "selected_dimensions": {
+    "256x256": 500
+  },
+  "selected_formats": {
+    "JPEG": 500
+  },
+  "selected_samples": 500,
+  "selection_method": "stratified SHA-256 ranking of test.csv paths; exact byte/pixel hashes checked against OpenForensics parent and crop references; 64-bit pHash distance checked against sealed OpenForensics crop pHashes and already-selected external images"
+}

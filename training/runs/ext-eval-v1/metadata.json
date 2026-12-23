@@ -1,0 +1,8 @@
+{
+  "evaluation_id": "ext-eval-v1",
+  "metrics_file": "metrics.json",
+  "model_sha256": "88f81532ebbd73ca98c585d7b3011ee5d0ddc2afbae28aa1f2c861f1d3d90016",
+  "predictions_file": "predictions.csv",
+  "sample_manifest_sha256": "834e5a4d78d0dd25aed0654abf537dd06fabf874c7441bd0a70cefe1fa603e17",
+  "selection_report_sha256": "ffc00762ca8ff0b9bb703a2993fe1f876f153f02bc2a5a56d87e29d8dffa0c0a"
+}

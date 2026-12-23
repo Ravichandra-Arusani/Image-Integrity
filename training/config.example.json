@@ -1,12 +1,20 @@
 {
-  "experiment_id": "20260901_efficientnet_face_subset_224_seed42",
-  "dataset_manifest": "training/manifests/face_subset_manifest.csv",
-  "train_split": "training/manifests/train.csv",
-  "validation_split": "training/manifests/validation.csv",
-  "test_split": "training/manifests/test.csv",
-  "model_name": "efficientnet_b0",
-  "image_size": 224,
+  "experiment_id": "M01",
+  "architecture": "efficientnet_b0",
+  "weights": "EfficientNet_B0_Weights.IMAGENET1K_V1",
+  "data_root": "..",
+  "output_dir": "outputs",
   "seed": 42,
   "batch_size": 16,
-  "epochs": 10
+  "max_epochs": 10,
+  "optimizer": "AdamW",
+  "learning_rate": 0.0001,
+  "weight_decay": 0.0001,
+  "betas": [0.9, 0.999],
+  "eps": 1e-8,
+  "patience": 3,
+  "min_delta": 0.0001,
+  "threshold": 0.5,
+  "num_workers": 0,
+  "dtype": "float32"
 }

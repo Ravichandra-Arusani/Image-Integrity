@@ -1,0 +1,75 @@
+{
+  "accuracy": 0.9583333333333334,
+  "checkpoint_epoch": 4,
+  "checkpoint_sha256": "1d0c9f4a4714fcf931251d6d63e3edf8091c403c1fc26fa43f497dc24678e006",
+  "confusion_matrix": {
+    "axes": "rows=true, columns=predicted; order=[real,fake]",
+    "counts": [
+      [
+        59,
+        1
+      ],
+      [
+        4,
+        56
+      ]
+    ]
+  },
+  "experiment_id": "M01",
+  "f1": 0.9572649572649573,
+  "inference": {
+    "device": "cpu",
+    "elapsed_seconds_including_crop_load": 6.098547700000381,
+    "milliseconds_per_image_including_crop_load": 50.82123083333651
+  },
+  "loss": 0.48039666637778283,
+  "per_class": {
+    "fake": {
+      "f1": 0.9572649572649573,
+      "precision": 0.9824561403508771,
+      "recall": 0.9333333333333333,
+      "support": 60
+    },
+    "real": {
+      "f1": 0.959349593495935,
+      "precision": 0.9365079365079365,
+      "recall": 0.9833333333333333,
+      "support": 60
+    }
+  },
+  "positive_class": "fake",
+  "precision": 0.9824561403508771,
+  "preprocessing": {
+    "color_mode": "RGB",
+    "crop": null,
+    "format": "PNG",
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "resize": null,
+    "size": [
+      224,
+      224
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "tensor_scale": "uint8 / 255",
+    "train_horizontal_flip_probability": 0.5,
+    "validation_augmentation": null
+  },
+  "recall": 0.9333333333333333,
+  "roc_auc": 0.9675,
+  "status": "complete",
+  "test_labels": {
+    "fake": 60,
+    "real": 60
+  },
+  "test_manifest_sha256": "c4ce0530dbf38a65ff116be4545f8b938e238f69704495904d9eb6573b5cf93b",
+  "test_samples": 120,
+  "threshold": 0.5
+}

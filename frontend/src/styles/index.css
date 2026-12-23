@@ -94,6 +94,21 @@ img {
   box-shadow: 0 30px 60px rgba(2, 6, 12, 0.26);
 }
 
+.research-caveat {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0 0 1.25rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid rgba(255, 181, 110, 0.3);
+  border-radius: 16px;
+  background: rgba(255, 181, 110, 0.1);
+  color: #ffe0b8;
+}
+
+.research-caveat span {
+  color: var(--muted);
+}
+
 .hero-panel {
   display: grid;
   grid-template-columns: 1.6fr 0.8fr;

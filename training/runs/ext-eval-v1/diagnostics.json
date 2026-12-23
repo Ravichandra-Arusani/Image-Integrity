@@ -1,0 +1,133 @@
+{
+  "external_sample": {
+    "groups": {
+      "fake": {
+        "count": 250,
+        "mean_probability_fake": 0.21240820259999998,
+        "median_probability_fake": 0.11145350000000001,
+        "misclassified_count": 212,
+        "p10_probability_fake": 0.027792135000000003,
+        "p90_probability_fake": 0.6221721849999999,
+        "predicted_fake_count": 38,
+        "representative_errors": [
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.00822079,
+            "sample_id": "fake:AU5XJQY5YT"
+          },
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.01486936,
+            "sample_id": "fake:52X03TGS8O"
+          },
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.01509306,
+            "sample_id": "fake:8VVF5N1DKV"
+          },
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.01622457,
+            "sample_id": "fake:0SE9DOTY3H"
+          },
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.01654742,
+            "sample_id": "fake:WX7T7OL5MA"
+          }
+        ]
+      },
+      "real": {
+        "count": 250,
+        "mean_probability_fake": 0.36787311003999995,
+        "median_probability_fake": 0.23608179499999998,
+        "misclassified_count": 80,
+        "p10_probability_fake": 0.041553256000000004,
+        "p90_probability_fake": 0.905833489,
+        "predicted_fake_count": 80,
+        "representative_errors": [
+          {
+            "predicted_label": "fake",
+            "probability_fake": 0.99763703,
+            "sample_id": "real:54044"
+          },
+          {
+            "predicted_label": "fake",
+            "probability_fake": 0.99686217,
+            "sample_id": "real:47525"
+          },
+          {
+            "predicted_label": "fake",
+            "probability_fake": 0.99580365,
+            "sample_id": "real:37711"
+          },
+          {
+            "predicted_label": "fake",
+            "probability_fake": 0.99525744,
+            "sample_id": "real:69285"
+          },
+          {
+            "predicted_label": "fake",
+            "probability_fake": 0.99274606,
+            "sample_id": "real:04200"
+          }
+        ]
+      }
+    },
+    "n": 500
+  },
+  "interpretation": "Fake-probability ranking is reversed on this external sample relative to the OpenForensics test. Cause is undetermined; do not use this consumed sample for model tuning.",
+  "openforensics_test_reference": {
+    "groups": {
+      "fake": {
+        "count": 60,
+        "mean_probability_fake": 0.900178713,
+        "median_probability_fake": 0.99602291,
+        "misclassified_count": 4,
+        "p10_probability_fake": 0.668857418,
+        "p90_probability_fake": 0.99973749,
+        "predicted_fake_count": 56,
+        "representative_errors": [
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.00435002,
+            "sample_id": "openforensics-v1.0.0:face:31805:107482"
+          },
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.04224883,
+            "sample_id": "openforensics-v1.0.0:face:41978:143452"
+          },
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.15133645,
+            "sample_id": "openforensics-v1.0.0:face:29710:100119"
+          },
+          {
+            "predicted_label": "real",
+            "probability_fake": 0.28295708,
+            "sample_id": "openforensics-v1.0.0:face:36646:124860"
+          }
+        ]
+      },
+      "real": {
+        "count": 60,
+        "mean_probability_fake": 0.038016341333333335,
+        "median_probability_fake": 0.01064963,
+        "misclassified_count": 1,
+        "p10_probability_fake": 0.002684169,
+        "p90_probability_fake": 0.063096467,
+        "predicted_fake_count": 1,
+        "representative_errors": [
+          {
+            "predicted_label": "fake",
+            "probability_fake": 1.0,
+            "sample_id": "openforensics-v1.0.0:face:36834:125469"
+          }
+        ]
+      }
+    },
+    "n": 120
+  },
+  "scope": "Descriptive error review only; no model, threshold, or data changes were selected from these results."
+}

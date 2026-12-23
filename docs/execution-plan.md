@@ -13,7 +13,7 @@ ImageIntegrity aims to detect manipulated face images using spatial deep-learnin
 - Deployment objective: deploy a web platform using FastAPI, React, SQLite, and Docker.
 - Separate implemented functions, measured results, and planned experiments on every review slide.
 - FFT/DCT visualizations already exist in the web scaffold. This does not establish a trained frequency detector or validated fusion benefit.
-- The training entry point is currently a placeholder. No classifier performance or Grad-CAM result may be claimed until those experiments run.
+- M01 EfficientNet-B0 baseline training, one sealed-test evaluation, ONNX export, and one frozen external-sample evaluation are complete; evidence and limits are recorded in the [M01 journal](journal/2026-11-02-m01-baseline.md) and [external evaluation journal](journal/2026-11-02-ext-eval-v1.md).
 
 ## Stage A: prove the pilot
 
@@ -48,7 +48,7 @@ If external evaluation uses frames from video datasets, keep original videos and
 
 | ID | Candidate | Dataset | Train samples | F1 / ROC-AUC | Status |
 | --- | --- | --- | --- | --- | --- |
-| M01 | EfficientNet-B0 | OpenForensics pilot, Dataset Seal v1 | 560 train / 120 validation / 120 sealed test | Not measured | Training pending |
+| M01 | EfficientNet-B0 | OpenForensics pilot, Dataset Seal v1 | 560 train / 120 validation / 120 sealed test | OpenForensics F1/AUC 0.957/0.968; external sample 0.207/0.353 | Complete; weak transfer on ext-eval-v1 |
 | M02 | EfficientNet-B0 | Expanded, versioned dataset | Not assigned | Not measured | Planned |
 | M03 | ConvNeXt-Tiny | Same expanded protocol as M02 | Not assigned | Not measured | Planned |
 | M04 | CLIP/ViT with parameter-efficient tuning | Same expanded protocol as M02 | Not assigned | Not measured | Planned |

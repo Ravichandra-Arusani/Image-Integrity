@@ -1,0 +1,69 @@
+{
+  "archive_path": "C:\\Users\\A.Ravi chandra\\AppData\\Local\\Temp\\140k-faces",
+  "archive_sha256": "ddaec55d781628e9f356543aa05c4946c3e6670b9232998b538579332ce6929f",
+  "cross_split_overlaps": {
+    "id": {
+      "train:test": 0,
+      "train:valid": 0,
+      "valid:test": 0
+    },
+    "original_path": {
+      "train:test": 0,
+      "train:valid": 0,
+      "valid:test": 0
+    },
+    "path": {
+      "train:test": 0,
+      "train:valid": 0,
+      "valid:test": 0
+    }
+  },
+  "scope": "CSV metadata only; no full image byte/pixel/identity audit",
+  "splits": {
+    "test": {
+      "csv_sha256": "6a8d79f23f80f64950852ebab60e7b43aba29972d849613cbf1bcad9f98907ff",
+      "labels": {
+        "fake": 10000,
+        "real": 10000
+      },
+      "numeric_label_mapping": {
+        "0=fake": 10000,
+        "1=real": 10000
+      },
+      "rows": 20000,
+      "unique_ids": 20000,
+      "unique_original_paths": 20000,
+      "unique_paths": 20000
+    },
+    "train": {
+      "csv_sha256": "645a193817cb61555788a6d2899a443b8b5aca56f19d09b413ccae4833fd8860",
+      "labels": {
+        "fake": 50000,
+        "real": 50000
+      },
+      "numeric_label_mapping": {
+        "0=fake": 50000,
+        "1=real": 50000
+      },
+      "rows": 100000,
+      "unique_ids": 100000,
+      "unique_original_paths": 100000,
+      "unique_paths": 100000
+    },
+    "valid": {
+      "csv_sha256": "3e24143773c09efe838d4ec262a0698481ca94bf08bcc158e765814eb11440c2",
+      "labels": {
+        "fake": 10000,
+        "real": 10000
+      },
+      "numeric_label_mapping": {
+        "0=fake": 10000,
+        "1=real": 10000
+      },
+      "rows": 20000,
+      "unique_ids": 20000,
+      "unique_original_paths": 20000,
+      "unique_paths": 20000
+    }
+  }
+}

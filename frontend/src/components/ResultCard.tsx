@@ -23,7 +23,7 @@ export function ResultCard({ result }: ResultCardProps) {
 
       <div className="metrics-grid">
         <article>
-          <span>Confidence</span>
+          <span>Model output score</span>
           <strong>{Math.round(result.confidence * 100)}%</strong>
         </article>
         <article>
@@ -61,6 +61,12 @@ export function ResultCard({ result }: ResultCardProps) {
 
       <div className="card-stack">
         <p className="notice">{result.limitation_notice}</p>
+        {result.model_probability_fake !== null ? (
+          <p className="subtle">
+            Estimated fake-class probability: {Math.round(result.model_probability_fake * 100)}%.
+            This score reflects this model’s output and is not a measured probability of authenticity.
+          </p>
+        ) : null}
         <p className="subtle">
           Frequency stats:{" "}
           {Object.entries(result.frequency_stats)

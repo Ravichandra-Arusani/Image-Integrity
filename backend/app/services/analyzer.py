@@ -111,8 +111,11 @@ class ImageAnalyzer:
         if self._model_session is None or self._model_input_name is None:
             return 0.5
 
-        resized = np.asarray(face_image.resize((224, 224)), dtype=np.float32) / 255.0
-        chw = np.transpose(resized, (2, 0, 1))[None, ...]
+        resized = np.asarray(face_image.convert("RGB").resize((224, 224)), dtype=np.float32) / 255.0
+        chw = np.transpose(resized, (2, 0, 1))
+        mean = np.asarray([0.485, 0.456, 0.406], dtype=np.float32)[:, None, None]
+        std = np.asarray([0.229, 0.224, 0.225], dtype=np.float32)[:, None, None]
+        chw = ((chw - mean) / std)[None, ...]
         outputs = self._model_session.run(None, {self._model_input_name: chw})
         values = np.asarray(outputs[0], dtype=np.float32).reshape(-1)
         if values.size == 1:

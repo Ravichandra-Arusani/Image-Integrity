@@ -3,3 +3,8 @@ ImageHash==4.3.2
 PyYAML==6.0.2
 jsonschema==4.24.0
 pytest==8.4.2
+numpy==2.2.6
+torch==2.8.0
+torchvision==0.23.0
+scikit-learn==1.7.2
+onnx==1.19.0

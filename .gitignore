@@ -26,6 +26,7 @@ models/*.pt
 models/*.pth
 training/data/
 training/outputs/
+training/runs/*/best.pt
 uploads/
 data/raw/
 data/processed/

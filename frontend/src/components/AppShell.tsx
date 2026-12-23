@@ -37,6 +37,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
+      <aside className="research-caveat" role="note">
+        <strong>Research prototype</strong>
+        <span>
+          M01 performed poorly on the project’s frozen external sample. Treat every result as an
+          experimental model output, not verified authenticity or forensic proof.
+        </span>
+      </aside>
       <main className="page-grid">{children}</main>
     </div>
   );

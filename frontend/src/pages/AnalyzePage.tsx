@@ -12,6 +12,13 @@ export function AnalyzePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackStatus, setFeedbackStatus] = useState<string | null>(null);
 
+  function selectFile(nextFile: File | null) {
+    setFile(nextFile);
+    setResult(null);
+    setError(null);
+    setFeedbackStatus(null);
+  }
+
   useEffect(() => {
     if (!file) {
       setPreviewUrl(null);
@@ -71,7 +78,7 @@ export function AnalyzePage() {
       <section className="card upload-card">
         <p className="eyebrow">Upload</p>
         <h2>Analyze one face photo</h2>
-        <FileDropzone file={file} onChange={setFile} disabled={isSubmitting} />
+        <FileDropzone file={file} onChange={selectFile} disabled={isSubmitting} />
         <div className="selection-row">
           <p className="subtle">{selectionSummary}</p>
           <button onClick={handleAnalyze} disabled={!file || isSubmitting}>
@@ -92,6 +99,7 @@ export function AnalyzePage() {
           <section className="card">
             <p className="eyebrow">Feedback</p>
             <h2>Record reviewer feedback</h2>
+            <p className="subtle">This records feedback locally; it does not retrain or change the model.</p>
             <div className="feedback-row">
               <button className="secondary" onClick={() => sendFeedback("correct")}>
                 Mark correct

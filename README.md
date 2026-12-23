@@ -1,6 +1,6 @@
 # ImageIntegrity
 
-ImageIntegrity is a local-first deepfake analysis project for still photographs containing human faces. This repository is scaffolded to match the 75-day build plan with a working backend/frontend foundation, secure upload validation, SQLite history, and the model integration points needed for later sprints.
+ImageIntegrity is a local-first deepfake analysis project for still photographs containing human faces. It includes a FastAPI/React application, secure upload validation, SQLite history, and an EfficientNet-B0 baseline trained on a sealed OpenForensics pilot.
 
 ## Scope
 
@@ -15,6 +15,8 @@ ImageIntegrity is a local-first deepfake analysis project for still photographs 
 - Upload validation for size, extension, MIME hint, magic bytes, and decoded image safety
 - Face-detection pipeline scaffold using OpenCV Haar cascades
 - FFT/DCT frequency evidence generation
+- M01 EfficientNet-B0 ONNX inference on the sealed OpenForensics pilot (95.8% accuracy, 95.7% fake-class F1, 0.9675 ROC-AUC on its 120-image sealed test split)
+- A frozen external evaluation on a reproducible 500-image sample from the supplied real/fake faces archive (41.6% accuracy, 20.7% fake-class F1, 0.353 ROC-AUC; weak transfer observed)
 - SQLite persistence for analysis history and feedback
 - React + Vite + TypeScript frontend scaffold with upload, results, history, and about pages
 - Starter automated tests for backend and frontend
@@ -52,8 +54,7 @@ The frontend expects the backend at `http://127.0.0.1:8000`.
 
 This scaffold is honest about what is and is not complete today:
 
-- If `models/imageintegrity_v1.onnx` is present and `onnxruntime` can load it, the backend will use it for prediction.
-- If no trained model is present yet, the application still runs the validation, face-crop, and frequency-evidence pipeline, but returns an `Uncertain` verdict with a clear notice instead of inventing confidence.
+- `models/imageintegrity_v1.onnx` is the exported M01 checkpoint. If it is absent or `onnxruntime` cannot load it, the application returns an `Uncertain` verdict instead of inventing confidence.
 - Grad-CAM is scaffolded in the API contract and UI, but requires the final trained spatial model integration to generate real overlays.
 
 ## Team Workflow
@@ -78,7 +79,9 @@ python -m pytest training\tests -q
 
 ## Pilot Preprocessing
 
-The OpenForensics primary-face crop pipeline verifies acquired source hashes and publishes an immutable crop bundle with a manifest, statistics, and visual examples. See [the preprocessing runbook](docs/preprocessing-runbook.md) for the command and [the execution plan](docs/execution-plan.md) for the baseline and evaluation gates. Model training and measured classifier results remain pending.
+The OpenForensics primary-face crop pipeline verifies acquired source hashes and publishes an immutable crop bundle with a manifest, statistics, and visual examples. M01 training, sealed-test evaluation, ONNX application integration, and one external evaluation are complete. See the [M01 journal](docs/journal/2026-11-02-m01-baseline.md) and [external evaluation journal](docs/journal/2026-11-02-ext-eval-v1.md) for results and limits, and [the execution plan](docs/execution-plan.md) for next stages.
+
+The external result shows weak transfer. The next milestone is an M02 source/provenance and image-integrity audit, followed by a controlled multi-source training experiment only if the audit passes. See the [next-step plan](docs/next-step-plan.md).
 
 ## Dataset Seal v1
 
