@@ -40,7 +40,7 @@ export function FileDropzone({ file, onChange, disabled = false }: FileDropzoneP
       />
       <p className="dropzone-title">{file ? file.name : "Drop a face photo here"}</p>
       <p className="dropzone-copy">
-        Supported: JPG, JPEG, PNG. Recommended: one clear front-facing primary face.
+        JPG, JPEG, PNG up to 10 MB and 40 megapixels (64–8192 px per side). Use one clear primary face.
       </p>
       <div className="dropzone-actions">
         <button type="button" onClick={() => inputRef.current?.click()} disabled={disabled}>

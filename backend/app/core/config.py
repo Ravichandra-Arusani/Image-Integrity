@@ -16,6 +16,7 @@ class Settings:
     allowed_mime_types: tuple[str, ...]
     min_dimension: int
     max_dimension: int
+    max_pixels: int
     uncertain_lower: float
     uncertain_upper: float
     allowed_origins: tuple[str, ...]
@@ -54,6 +55,7 @@ def get_settings() -> Settings:
         allowed_mime_types=("image/jpeg", "image/png"),
         min_dimension=64,
         max_dimension=8192,
+        max_pixels=40_000_000,
         uncertain_lower=float(os.getenv("IMAGE_INTEGRITY_UNCERTAIN_LOWER", "0.40")),
         uncertain_upper=float(os.getenv("IMAGE_INTEGRITY_UNCERTAIN_UPPER", "0.60")),
         allowed_origins=tuple(origin.strip() for origin in origins.split(",") if origin.strip()),

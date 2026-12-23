@@ -47,6 +47,7 @@ export function ResultCard({ result }: ResultCardProps) {
         </article>
         <article className="evidence-panel">
           <h3>Frequency evidence</h3>
+          <p className="subtle">Descriptive FFT/DCT view only; these features do not drive the model verdict.</p>
           {frequencyUrl ? <img src={frequencyUrl} alt="FFT and DCT frequency evidence" /> : <p>Unavailable</p>}
         </article>
         <article className="evidence-panel">

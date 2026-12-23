@@ -62,7 +62,7 @@ This checklist locks every quantitative claim, implementation statement, and lim
 
 | Capability | Status | Evidence in Codebase | Required Claim Framing |
 | --- | --- | --- | --- |
-| Still-image upload validation (JPG/JPEG/PNG, MIME, magic bytes, <=10 MB, 64–8192 px, EXIF transpose, RGB) | **Implemented** | `backend/app/services/upload_validation.py`, `backend/app/core/config.py` | State exact limits and checks; still human-face photos only |
+| Still-image upload validation (JPG/JPEG/PNG, MIME, magic bytes, <=10 MB, 64–8192 px per side, <=40 MP checked before decode, EXIF transpose, RGB) | **Implemented** | `backend/app/services/upload_validation.py`, `backend/app/core/config.py` | State exact limits and checks; still human-face photos only |
 | Primary face detection (OpenCV Haar cascade, largest box + 18% margin, 224×224) | **Implemented** | `backend/app/services/face_service.py` | Note single primary face per image; note Haar limitations (422 if missed) |
 | ONNX CPU inference (`imageintegrity_v1.onnx`) & `[0.40, 0.60]` `Uncertain` band + missing-model fallback | **Implemented** | `backend/app/services/analyzer.py`, `backend/app/core/config.py` | Model binary is local/Git-ignored; confidence is model output, not calibrated real-world probability |
 | FFT & DCT spectral panel + high-band energy ratios | **Implemented (Descriptive Only)** | `backend/app/services/visualization_service.py` | Visual/descriptive evidence only; **not** fused with classifier and **does not** explain model decision |
@@ -74,6 +74,13 @@ This checklist locks every quantitative claim, implementation statement, and lim
 | Automated active-learning / feedback retraining | **Not Implemented** | `feedback` table stores labels only | Must state feedback is storage-only |
 | Docker containerization | **Not Implemented** | No `Dockerfile` or `docker-compose.yml` in repo | Mark as planned deployment work, not implemented |
 | M02+ scaling / FaceForensics++ / Celeb-DF v2 | **Pending / Planned** | `data/raw/faceforensicspp-pending/` only; no Celeb-DF v2 on disk | Correct prior paper draft claim that Celeb-DF v2 was obtained; state FF++ request pending |
+
+### 2.1 Preprocessing parity and confidence limits
+
+- A direct same-crop check on OpenForensics crop `13180.png` compared the 224×224 RGB training input path with the app's resize and ImageNet normalization. The normalized tensors were identical (`max_abs = 0`). This checks resize/normalization only; it does not test runtime face-box or crop parity.
+- The training crop uses annotation geometry and 15% padding; runtime Haar uses a detected box and 18% padding. The external evaluation used full 256×256 square crops resized with PIL BICUBIC. These crop paths are not bit-for-bit identical.
+- The app's `[0.40, 0.60]` `Uncertain` band is a configured heuristic and has no documented calibration study. Do not call the output score a calibrated probability of authenticity.
+- The FFT/DCT panel is descriptive and not fused with the classifier. No platform recompression robustness study is recorded.
 
 ---
 

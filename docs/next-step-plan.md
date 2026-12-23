@@ -35,6 +35,18 @@ This source/class coupling is a major confound: a model can classify dataset/sou
 5. Before any M02 test scoring, create a new untouched holdout from samples not used in ext-eval-v1, pin its manifest and selection seed, and keep it out of training and validation. Report per-source metrics as well as aggregate metrics.
 6. Promote no model into the app unless its ONNX export passes parity checks and its frozen external evaluation is recorded. Keep the M01 checkpoint and its results as the baseline.
 
+### Explicit pass/fail criteria
+
+Pass data qualification only when all of the following are recorded before training:
+
+- Provenance, label semantics, manipulation type, and usage terms are documented for every source; the data includes manipulated real-face examples relevant to the stated task.
+- The immutable manifest resolves every selected file and records source, label, and the strongest available video/identity grouping evidence. Unknown identity links are marked unknown.
+- Exact byte, decoded-pixel, and perceptual duplicate audits run across all candidate splits and sources. Every near-duplicate candidate is reviewed or conservatively grouped. No known duplicate, parent video, or available identity group crosses splits.
+- Train, validation, and fresh test manifests, hashes, and selection seeds are sealed before training. The test set has no use in model, threshold, or preprocessing choices.
+- A source-only baseline/check demonstrates that labels are not trivially recoverable from source membership alone. If source and class are coupled, fail the manipulation-detector qualification.
+
+Any missing item is **fail / hold**: do not start M02 training or claim a qualified manipulation benchmark. After a pass, define the target manipulation types and acceptance metrics before training; report per-source and per-type test metrics. Do not promote based on aggregate metrics alone.
+
 ## Preparation protocol (pending dataset access)
 
 - Start from the authorized c23 videos. Consider the original sequences and the four manipulation types provided in the access grant; do not assume every optional subset is included.

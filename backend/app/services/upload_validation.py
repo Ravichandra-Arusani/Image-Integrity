@@ -57,18 +57,22 @@ async def validate_upload(upload: UploadFile, settings: Settings) -> ValidatedIm
 
     try:
         decoded = Image.open(io.BytesIO(image_bytes))
+        width, height = decoded.size
+        if width < settings.min_dimension or height < settings.min_dimension:
+            raise InvalidUploadError("The uploaded image is too small for reliable analysis.")
+        if width > settings.max_dimension or height > settings.max_dimension:
+            raise InvalidUploadError("The uploaded image dimensions exceed the supported range.")
+        if width * height > settings.max_pixels:
+            raise InvalidUploadError("The uploaded image exceeds the 40-megapixel safety limit.")
         decoded.verify()
         decoded = Image.open(io.BytesIO(image_bytes))
         decoded = ImageOps.exif_transpose(decoded).convert("RGB")
+    except InvalidUploadError:
+        raise
     except Exception as exc:  # pragma: no cover - Pillow exception types vary
         raise InvalidUploadError("The uploaded file could not be decoded as a valid image.") from exc
 
     width, height = decoded.size
-    if width < settings.min_dimension or height < settings.min_dimension:
-        raise InvalidUploadError("The uploaded image is too small for reliable analysis.")
-    if width > settings.max_dimension or height > settings.max_dimension:
-        raise InvalidUploadError("The uploaded image dimensions exceed the supported range.")
-
     sanitized_filename = f"{secrets.token_hex(16)}{extension}"
     return ValidatedImage(
         original_filename=upload.filename,
